@@ -1,0 +1,39 @@
+{
+  "wxpusher": {
+    "enabled": true,
+    "config": {
+      "app_token": "",
+      "uid": ""
+    }
+  },
+  "telegram": {
+    "enabled": false,
+    "config": {
+      "bot_token": "",
+      "chat_id": ""
+    }
+  },
+  "email": {
+    "enabled": false,
+    "config": {
+      "smtp_host": "",
+      "smtp_port": 465,
+      "smtp_user": "",
+      "smtp_pass": "",
+      "smtp_to": ""
+    }
+  },
+  "webhook": {
+    "enabled": false,
+    "config": {
+      "url": "",
+      "type": "generic"
+    }
+  },
+  "feishu": {
+    "enabled": false,
+    "config": {
+      "webhook_url": ""
+    }
+  }
+}

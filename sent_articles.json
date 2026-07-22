@@ -1,0 +1,72 @@
+[
+  {
+    "url": "https://blog.google/innovation-and-ai/technology/developers-tools/expanding-managed-agents-gemini-api/",
+    "title": "Expanding Managed Agents in Gemini API:  background tasks, remote MCP and more",
+    "tier": "T1",
+    "source": "Google AI Blog",
+    "pushed_at": "2026-07-08T16:05:28+08:00"
+  },
+  {
+    "url": "https://blogs.nvidia.com/blog/nvidia-vera-max-single-threaded-cpu-at-scale/",
+    "title": "AI Innovators Adopt NVIDIA Vera — Why Max Single-Threaded CPU at Scale Matters",
+    "tier": "T1",
+    "source": "NVIDIA AI Blog",
+    "pushed_at": "2026-07-08T16:05:28+08:00"
+  },
+  {
+    "url": "https://aws.amazon.com/blogs/machine-learning/data-modeling-best-practices-for-amazon-quick-sight-multi-dataset-relationships/",
+    "title": "Data modeling best practices for Amazon Quick Sight multi-dataset relationships",
+    "tier": "T2",
+    "source": "AWS Machine Learning Blog",
+    "pushed_at": "2026-07-08T16:05:28+08:00"
+  },
+  {
+    "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b9911",
+    "title": "b9911",
+    "tier": "T2",
+    "source": "llama.cpp Releases",
+    "pushed_at": "2026-07-08T16:05:28+08:00"
+  },
+  {
+    "url": "https://aws.amazon.com/blogs/machine-learning/data-modeling-patterns-for-amazon-quick-sight-multi-dataset-relationships/",
+    "title": "Data modeling patterns for Amazon Quick Sight multi-dataset relationships",
+    "tier": "T2",
+    "source": "AWS Machine Learning Blog",
+    "pushed_at": "2026-07-08T16:05:28+08:00"
+  },
+  {
+    "url": "https://arxiv.org/abs/2607.06291",
+    "title": "AlayaWorld: Long-Horizon and Playable Video World Generation",
+    "tier": "T1",
+    "source": "Hugging Face Daily Papers",
+    "pushed_at": "2026-07-08T19:02:52+08:00"
+  },
+  {
+    "url": "https://arxiv.org/abs/2607.06559",
+    "title": "RynnWorld-4D: 4D Embodied World Models for Robotic Manipulation",
+    "tier": "T1",
+    "source": "Hugging Face Daily Papers",
+    "pushed_at": "2026-07-08T19:02:52+08:00"
+  },
+  {
+    "url": "https://blogs.nvidia.com/blog/hugging-face-lerobot-models-frameworks-open-robotics/",
+    "title": "NVIDIA and Hugging Face Bring New Models and Frameworks to LeRobot for the Open Robotics Community",
+    "tier": "T1",
+    "source": "NVIDIA AI Blog",
+    "pushed_at": "2026-07-08T19:02:52+08:00"
+  },
+  {
+    "url": "https://arxiv.org/abs/2607.06560",
+    "title": "Vision as Unified Multimodal Generation",
+    "tier": "T1",
+    "source": "Hugging Face Daily Papers",
+    "pushed_at": "2026-07-08T19:02:52+08:00"
+  },
+  {
+    "url": "https://aws.amazon.com/blogs/machine-learning/enrich-your-datasets-with-business-context-migrating-from-legacy-topics-to-semantic-datasets-in-amazon-quick/",
+    "title": "Enrich your datasets with business context: Migrating from legacy Topics to semantic datasets in Amazon Quick",
+    "tier": "T2",
+    "source": "AWS Machine Learning Blog",
+    "pushed_at": "2026-07-08T19:02:52+08:00"
+  }
+]

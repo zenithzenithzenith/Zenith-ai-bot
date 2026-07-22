@@ -1,0 +1,184 @@
+[
+  {
+    "run_id": "2026-07-08T16:05:28+08:00",
+    "status": "success",
+    "articles_fetched": 2167,
+    "articles_pushed": 5,
+    "failed_sources": [
+      {
+        "name": "Microsoft Azure AI Blog",
+        "url": "https://azure.microsoft.com/en-us/blog/tag/artificial-intelligence/feed/",
+        "error": "HTTP 404"
+      }
+    ],
+    "token_usage": {
+      "stage1": {
+        "completion_tokens": 4952,
+        "prompt_tokens": 1556,
+        "total_tokens": 6508,
+        "completion_tokens_details": {
+          "reasoning_tokens": 4924
+        },
+        "prompt_tokens_details": {}
+      },
+      "stage2": {
+        "completion_tokens": 1485,
+        "prompt_tokens": 4524,
+        "total_tokens": 6009,
+        "completion_tokens_details": {
+          "reasoning_tokens": 779
+        },
+        "prompt_tokens_details": {}
+      }
+    },
+    "report_content": "## 🔬 T1 核心情报\n\n### 1. Expanding Managed Agents in Gemini API: background tasks, remote MCP and more\n- **来源**：Google AI Blog\n- **链接**：https://blog.google/innovation-and-ai/technology/developers-tools/expanding-managed-agents-gemini-api/\n- **时间**：2026-07-07 08:54\n- **核心事实**：Google宣布为Gemini API中的托管代理新增后台执行、远程MCP服务器集成、自定义函数调用及跨交互凭证刷新等功能。开发者可以通过单一端点调用，由Gemini处理推理、代码执行等任务。\n\n### 2. AI Innovators Adopt NVIDIA Vera — Why Max Single-Threaded CPU at Scale Matters\n- **来源**：NVIDIA AI Blog\n- **链接**：https://blogs.nvidia.com/blog/nvidia-vera-max-single-threaded-cpu-at-scale/\n- **时间**：2026-07-07 15:00\n- **核心事实**：NVIDIA提出“最大单线程CPU”是为代理式AI时代设计的新型CPU类别。其设计目标是在高负载下保持每个核心的强性能、足够的内存带宽和可预测的延迟，以优化AI工厂的GPU利用率和代理性能。\n\n## 📰 T2 行业速递\n\n### 1. Data modeling best practices for Amazon Quick Sight multi-dataset relationships\n- **来源**：AWS Machine Learning Blog\n- **链接**：https://aws.amazon.com/blogs/machine-learning/data-modeling-best-practices-for-amazon-quick-sight-multi-dataset-relationships/\n- **时间**：2026-07-07 17:07\n- **核心事实**：AWS为Amazon Quick Sight推出多数据集关系功能，允许用户在Topic中定义数据集间的逻辑关系，并在查询时进行动态联接，而非预先合并数据。这减少了前期数据准备工作，并支持数据集级的独立刷新和权限管理。\n\n### 2. b9911\n- **来源**：llama.cpp Releases\n- **链接**：https://github.com/ggml-org/llama.cpp/releases/tag/b9911\n- **时间**：2026-07-08 07:00\n- **核心事实**：llama.cpp发布新版本，主要更新包括针对NVFP4格式的CUDA MMVQ后缩放融合优化。代码库整合了旧的矩阵乘法模式，启用了MoE的融合，并清理了主机端融合逻辑。\n\n### 3. Data modeling patterns for Amazon Quick Sight multi-dataset relationships\n- **来源**：AWS Machine Learning Blog\n- **链接**：https://aws.amazon.com/blogs/machine-learning/data-modeling-patterns-for-amazon-quick-sight-multi-dataset-relationships/\n- **时间**：2026-07-07 17:07\n- **核心事实**：该文介绍了Amazon Quick Sight多数据集关系功能支持的七种数据建模模式，包括简单的星型模式和雪花模式等。每个模式都提供了表结构、用例、实施步骤和示例SQL查询。",
+    "error_message": "",
+    "articles": [
+      {
+        "title": "Expanding Managed Agents in Gemini API:  background tasks, remote MCP and more",
+        "url": "https://blog.google/innovation-and-ai/technology/developers-tools/expanding-managed-agents-gemini-api/",
+        "tier": "T1",
+        "source": "Google AI Blog"
+      },
+      {
+        "title": "AI Innovators Adopt NVIDIA Vera — Why Max Single-Threaded CPU at Scale Matters",
+        "url": "https://blogs.nvidia.com/blog/nvidia-vera-max-single-threaded-cpu-at-scale/",
+        "tier": "T1",
+        "source": "NVIDIA AI Blog"
+      },
+      {
+        "title": "Data modeling best practices for Amazon Quick Sight multi-dataset relationships",
+        "url": "https://aws.amazon.com/blogs/machine-learning/data-modeling-best-practices-for-amazon-quick-sight-multi-dataset-relationships/",
+        "tier": "T2",
+        "source": "AWS Machine Learning Blog"
+      },
+      {
+        "title": "b9911",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/tag/b9911",
+        "tier": "T2",
+        "source": "llama.cpp Releases"
+      },
+      {
+        "title": "Data modeling patterns for Amazon Quick Sight multi-dataset relationships",
+        "url": "https://aws.amazon.com/blogs/machine-learning/data-modeling-patterns-for-amazon-quick-sight-multi-dataset-relationships/",
+        "tier": "T2",
+        "source": "AWS Machine Learning Blog"
+      }
+    ],
+    "report_content_truncated": false
+  },
+  {
+    "run_id": "2026-07-08T19:02:52+08:00",
+    "status": "success",
+    "articles_fetched": 2169,
+    "articles_pushed": 5,
+    "failed_sources": [
+      {
+        "name": "Microsoft Azure AI Blog",
+        "url": "https://azure.microsoft.com/en-us/blog/tag/artificial-intelligence/feed/",
+        "error": "HTTP 404"
+      }
+    ],
+    "token_usage": {
+      "stage1": {
+        "completion_tokens": 5070,
+        "prompt_tokens": 2430,
+        "total_tokens": 7500,
+        "completion_tokens_details": {
+          "reasoning_tokens": 5030
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        }
+      },
+      "stage2": {
+        "completion_tokens": 1393,
+        "prompt_tokens": 2477,
+        "total_tokens": 3870,
+        "completion_tokens_details": {
+          "reasoning_tokens": 743
+        },
+        "prompt_tokens_details": {}
+      }
+    },
+    "report_content": "## 🔬 T1 核心情报\n\n### 1. AlayaWorld: Long-Horizon and Playable Video World Generation\n- **来源**：Hugging Face Daily Papers\n- **链接**：https://arxiv.org/abs/2607.06291\n- **时间**：2026-07-06\n- **核心事实**：论文提出一种新的视频世界生成模型，旨在实现长期（Long-Horizon）且可交互/可玩（Playable）的视频生成，属于世界模型领域的前沿研究。\n\n### 2. RynnWorld-4D: 4D Embodied World Models for Robotic Manipulation\n- **来源**：Hugging Face Daily Papers\n- **链接**：https://arxiv.org/abs/2607.06559\n- **时间**：2026-07-06\n- **核心事实**：论文提出一种面向机器人操作的4D具身世界模型（4D Embodied World Models），旨在提升机器人在复杂环境中的感知和操作能力。\n\n### 3. NVIDIA and Hugging Face Bring New Models and Frameworks to LeRobot for the Open Robotics Community\n- **来源**：NVIDIA AI Blog\n- **链接**：https://blogs.nvidia.com/blog/hugging-face-lerobot-models-frameworks-open-robotics/\n- **时间**：2026-07-07\n- **核心事实**：NVIDIA与Hugging Face合作，将其开源的机器人基础模型Isaac GR00T 1.7、数据收集框架Isaac Teleop以及未来的世界模型NVIDIA Cosmos 3集成到Hugging Face的开源机器人库LeRobot中，旨在为机器人开发者提供标准化的开源开发流水线。\n\n### 4. Vision as Unified Multimodal Generation\n- **来源**：Hugging Face Daily Papers\n- **链接**：https://arxiv.org/abs/2607.06560\n- **时间**：2026-07-06\n- **核心事实**：论文提出一种将视觉视为统一多模态生成过程的新范式，属于多模态AI的基础性研究探索。\n\n## 📰 T2 行业速递\n\n### 5. Enrich your datasets with business context: Migrating from legacy Topics to semantic datasets in Amazon Quick\n- **来源**：AWS Machine Learning Blog\n- **链接**：https://aws.amazon.com/blogs/machine-learning/enrich-your-datasets-with-business-context-migrating-from-legacy-topics-to-semantic-datasets-in-amazon-quick/\n- **时间**：2026-07-07\n- **核心事实**：AWS QuickSight发布数据集丰富（Dataset Enrichment）新功能，将业务语义直接内嵌到数据集中，替代原有的独立Legacy Topics对象，并将Topics升级为多数据集语义层，以简化数据管理和支持AI分析。",
+    "error_message": "",
+    "articles": [
+      {
+        "title": "AlayaWorld: Long-Horizon and Playable Video World Generation",
+        "url": "https://arxiv.org/abs/2607.06291",
+        "tier": "T1",
+        "source": "Hugging Face Daily Papers"
+      },
+      {
+        "title": "RynnWorld-4D: 4D Embodied World Models for Robotic Manipulation",
+        "url": "https://arxiv.org/abs/2607.06559",
+        "tier": "T1",
+        "source": "Hugging Face Daily Papers"
+      },
+      {
+        "title": "NVIDIA and Hugging Face Bring New Models and Frameworks to LeRobot for the Open Robotics Community",
+        "url": "https://blogs.nvidia.com/blog/hugging-face-lerobot-models-frameworks-open-robotics/",
+        "tier": "T1",
+        "source": "NVIDIA AI Blog"
+      },
+      {
+        "title": "Vision as Unified Multimodal Generation",
+        "url": "https://arxiv.org/abs/2607.06560",
+        "tier": "T1",
+        "source": "Hugging Face Daily Papers"
+      },
+      {
+        "title": "Enrich your datasets with business context: Migrating from legacy Topics to semantic datasets in Amazon Quick",
+        "url": "https://aws.amazon.com/blogs/machine-learning/enrich-your-datasets-with-business-context-migrating-from-legacy-topics-to-semantic-datasets-in-amazon-quick/",
+        "tier": "T2",
+        "source": "AWS Machine Learning Blog"
+      }
+    ],
+    "report_content_truncated": false
+  },
+  {
+    "run_id": "test-run-id-1",
+    "status": "success",
+    "articles_fetched": 1,
+    "articles_pushed": 1,
+    "failed_sources": [],
+    "token_usage": {
+      "stage1": {},
+      "stage2": {}
+    },
+    "report_content": "Mock Report Content",
+    "error_message": "",
+    "articles": [
+      {
+        "title": "Test Article",
+        "url": "http://test.com",
+        "tier": "T1",
+        "source": "test"
+      }
+    ],
+    "report_content_truncated": false
+  },
+  {
+    "run_id": "test-run-id-1",
+    "status": "success",
+    "articles_fetched": 1,
+    "articles_pushed": 1,
+    "failed_sources": [],
+    "token_usage": {
+      "stage1": {},
+      "stage2": {}
+    },
+    "report_content": "Mock Report Content",
+    "error_message": "",
+    "articles": [
+      {
+        "title": "Test Article",
+        "url": "http://test.com",
+        "tier": "T1",
+        "source": "test"
+      }
+    ],
+    "report_content_truncated": false
+  }
+]
