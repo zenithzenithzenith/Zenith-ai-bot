@@ -1965,24 +1965,10 @@
     }
     .ov-hist-panel tbody tr:hover,
     #panel-overview .ov-hist-panel tbody tr:hover {
-      background: transparent !important;
+      background: rgba(27,111,255,0.04) !important;
     }
 
-    /* ── 操作栏容器自身（不含三按钮）── */
-    .ov-action-bar:hover {
-      background: rgba(27,111,255,0.04) !important;
-      border-color: rgba(27,111,255,0.10) !important;
-      box-shadow: none !important;
-      transform: none !important;
-    }
-    .ov-action-bar:active {
-      transform: none !important;
-      box-shadow: none !important;
-    }
-    .ov-action-bar:hover::before {
-      transform: none !important;
-      filter: none !important;
-    }
+    /* ── 操作栏容器自身（v8 由深色重设计接管）── */
 
     /* ── 卡片 ── */
     .devops-card:hover {
@@ -1994,15 +1980,7 @@
       box-shadow: none !important;
       border-color: inherit !important;
     }
-    .m3-card-glow:hover {
-      transform: none !important;
-      box-shadow: inherit !important;
-      border-color: inherit !important;
-    }
-    .m3-card-glow:active {
-      transform: none !important;
-      box-shadow: inherit !important;
-    }
+    /* ── m3-card-glow hover/active 已由 v8 规则接管，旧杀手规则已删除 ── */
 
     /* ── 弹性按钮按压反馈 — 全局去除，操作栏恢复 ── */
     .m3-btn-bounce:hover { transform: none !important; }
@@ -2168,7 +2146,7 @@
       display: block !important;
     }
 
-    /* ── 通用卡片（非第一张白底）── */
+    /* ── 通用卡片基础样式（v8 动画规则已接管 transition/hover/active）── */
     #panel-overview .ov-card {
       background: #FFFFFF !important;
       border-radius: 24px !important;
@@ -2176,24 +2154,17 @@
       padding: 24px !important;
       position: relative !important;
       overflow: hidden !important;
-      transition: transform 300ms var(--m3-ease-emphasized, cubic-bezier(0.2,0,0,1)),
-                  box-shadow 300ms var(--m3-ease-emphasized, cubic-bezier(0.2,0,0,1)),
-                  border-color 300ms ease !important;
       box-shadow: 0 1px 3px rgba(27,111,255,0.05) !important;
       z-index: 1;
       opacity: 0;
-      animation: m3-slide-in 0.5s var(--m3-ease-emphasized-decel, cubic-bezier(0.05,0.7,0.1,1)) forwards !important;
-    }
-    #panel-overview .ov-card:hover {
-      transform: translateY(-4px) !important;
-      box-shadow: 0 16px 36px rgba(27,111,255,0.14) !important;
-      border-color: rgba(27,111,255,0.25) !important;
+      animation: m3-slide-in 0.5s var(--m3-ease-emphasized-decel, cubic-bezier(0.05,0.7,0.1,1)) forwards;
+      /* 入场动画结束后由 JS（animationend）移除 animation，释放 transform 供 hover/active 使用 */
     }
     /* staggered 入场 */
-    #ov-stats-grid .ov-card:nth-child(1) { animation-delay: 0.05s !important; }
-    #ov-stats-grid .ov-card:nth-child(2) { animation-delay: 0.12s !important; }
-    #ov-stats-grid .ov-card:nth-child(3) { animation-delay: 0.19s !important; }
-    #ov-stats-grid .ov-card:nth-child(4) { animation-delay: 0.26s !important; }
+    #ov-stats-grid .ov-card:nth-child(1) { animation-delay: 0.05s; }
+    #ov-stats-grid .ov-card:nth-child(2) { animation-delay: 0.12s; }
+    #ov-stats-grid .ov-card:nth-child(3) { animation-delay: 0.19s; }
+    #ov-stats-grid .ov-card:nth-child(4) { animation-delay: 0.26s; }
 
     /* ── 80x80 Telemetric Ring 圆环监护仪 ── */
     .ov-telemetric-ring {
@@ -2390,42 +2361,24 @@
       overflow: visible !important;
     }
 
-    /* ── Action Bar（微毛玻璃）── */
+    /* ── Action Bar（v8 已由红框重设计接管，此处仅保留必要 reset）── */
     #panel-overview .ov-action-bar {
-      background: rgba(255,255,255,0.80) !important;
-      backdrop-filter: blur(12px) saturate(1.2) !important;
-      -webkit-backdrop-filter: blur(12px) saturate(1.2) !important;
-      border: 1px solid rgba(27,111,255,0.15) !important;
-      border-radius: 16px !important;
-      padding: 16px 20px !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: space-between !important;
-      gap: 16px !important;
-      box-shadow: 0 1px 3px rgba(27,111,255,0.06) !important;
-      position: relative !important;
-      z-index: 1 !important;
-      overflow: hidden !important;
-      opacity: 0;
-      animation: m3-slide-in 0.5s var(--m3-ease-emphasized-decel, cubic-bezier(0.05,0.7,0.1,1)) 0.32s forwards !important;
-      transition: box-shadow 300ms ease !important;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      opacity: 1 !important;
+      animation: none !important;
+      /* v8 hover/active 交由下方 2520+ 规则接管，此处仅做基础 reset */
     }
-    #panel-overview .ov-action-bar:hover { box-shadow: 0 8px 24px rgba(27,111,255,0.10) !important; }
-    #panel-overview .ov-action-bar h2 { color: var(--text-primary) !important; font-size: 1rem !important; font-weight: 600 !important; }
-    #panel-overview .ov-action-bar p { color: var(--text-muted) !important; font-size: 0.875rem !important; }
-
-    /* ── Recent Runs Table ── */
     #panel-overview .ov-hist-panel {
-      background: #FFFFFF !important;
-      border-radius: 16px !important;
-      border: 1px solid rgba(27,111,255,0.10) !important;
-      box-shadow: 0 1px 3px rgba(27,111,255,0.05) !important;
-      padding: 20px !important;
-      overflow: hidden !important;
-      position: relative !important;
-      z-index: 1 !important;
-      opacity: 0;
-      animation: m3-slide-in 0.5s var(--m3-ease-emphasized-decel, cubic-bezier(0.05,0.7,0.1,1)) 0.40s forwards !important;
+      opacity: 1 !important;
+      animation: none !important;
+    }
+
+    /* ── Recent Runs Table（v8 重设计接管，此处保留基础 reset）── */
+    #panel-overview .ov-hist-panel {
+      opacity: 1 !important;
+      animation: none !important;
     }
     #panel-overview .ov-hist-panel h2 { color: var(--text-primary) !important; font-weight: 600 !important; }
     #panel-overview .ov-hist-panel table { width: 100% !important; border-collapse: collapse !important; }
@@ -2472,8 +2425,427 @@
     }
     .ov-badge-muted   { background: rgba(148,163,184,0.10) !important; color: #64748B !important; border-color: rgba(148,163,184,0.22) !important; }
 
-   
-  </style>
+    /* ═══════════════════════════════════════════════════════════
+        v8.1 — 概览卡片柔滑悬浮 + 柔和按压 + 红框浅蓝毛玻璃重设计
+        ═══════════════════════════════════════════════════════════ */
+
+    /* ── 绿框：4 张统计卡片 hover 柔滑悬浮（慢速缓入缓出）── */
+    #panel-overview #ov-stats-grid .ov-card {
+      transition:
+        transform 900ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 900ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 800ms ease !important;
+      will-change: transform, box-shadow;
+    }
+    #panel-overview #ov-stats-grid .ov-card:hover {
+      transform: translateY(-6px) scale(1.015) !important;
+      box-shadow:
+        0 16px 36px rgba(27,111,255,0.10),
+        0 4px 10px rgba(27,111,255,0.05),
+        0 0 0 1px rgba(27,111,255,0.08) !important;
+      border-color: rgba(27,111,255,0.18) !important;
+    }
+    /* 蓝底状态卡 hover 特殊处理 */
+    #panel-overview #ov-stats-grid .ov-card--status:hover {
+      transform: translateY(-6px) scale(1.015) !important;
+      box-shadow:
+        0 16px 40px rgba(10,62,204,0.22),
+        0 6px 14px rgba(10,62,204,0.10) !important;
+      border-color: transparent !important;
+    }
+
+    /* ── 绿框：光泽扫描效果已移除 ── */
+    #panel-overview #ov-stats-grid .ov-card::after {
+      content: none !important;
+      display: none !important;
+    }
+
+    /* ── 绿框：点击柔滑按压反馈（慢速回落，柔滑触感）── */
+    #panel-overview #ov-stats-grid .ov-card:active {
+      transform: translateY(-1px) scale(0.98) !important;
+      box-shadow:
+        0 4px 12px rgba(27,111,255,0.08),
+        0 1px 3px rgba(27,111,255,0.04) !important;
+      transition-duration: 450ms !important;
+    }
+    #panel-overview #ov-stats-grid .ov-card--status:active {
+      box-shadow:
+        0 4px 14px rgba(10,62,204,0.16),
+        0 2px 6px rgba(10,62,204,0.08) !important;
+      transition-duration: 450ms !important;
+    }
+
+    /* ── 绿框：卡片内部元素跟随 hover 慢速微动 ── */
+    #panel-overview #ov-stats-grid .ov-card:hover .ov-telemetric-ring {
+      transform: scale(1.06);
+      transition: transform 1200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #panel-overview #ov-stats-grid .ov-card:hover .ov-icon-base {
+      transform: scale(1.08) rotate(-3deg);
+      transition: transform 1100ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #panel-overview #ov-stats-grid .ov-card:hover .ov-big-number,
+    #panel-overview #ov-stats-grid .ov-card:hover #overview-pushed-count,
+    #panel-overview #ov-stats-grid .ov-card:hover #overview-tokens-count,
+    #panel-overview #ov-stats-grid .ov-card:hover #overview-next-run {
+      transform: scale(1.03);
+      transition: transform 1000ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ── 绿框：sparkline 折线图 hover 缓动 ── */
+    #panel-overview #ov-stats-grid .ov-card:hover .ov-spark {
+      transform: translateY(-2px) scale(1.04);
+      transition: transform 1100ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       红框区域：快捷操作（浅蓝厚毛玻璃）× 运行记录双栏
+       ════════════════════════════════════════════════════════════ */
+
+    /* ── 红框外层容器 ── */
+    #panel-overview .ov-bottom-zone {
+      display: grid !important;
+      grid-template-columns: 360px 1fr !important;
+      gap: 20px !important;
+      opacity: 0;
+      animation: m3-slide-in 0.5s cubic-bezier(0.05,0.7,0.1,1) 0.36s forwards;
+    }
+    @media (max-width: 1024px) {
+      #panel-overview .ov-bottom-zone {
+        grid-template-columns: 1fr !important;
+      }
+    }
+
+    /* ── 快捷操作区：浅蓝厚毛玻璃质感（偏蓝灰平衡+边框融入）── */
+    #panel-overview .ov-action-bar {
+      background: linear-gradient(160deg,
+        rgba(185,200,225,0.58) 0%,
+        rgba(178,195,220,0.54) 40%,
+        rgba(192,208,230,0.60) 100%
+      ) !important;
+      backdrop-filter: blur(64px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(64px) saturate(1.5) !important;
+      border: 1px solid rgba(255,255,255,0.30) !important;
+      border-radius: 20px !important;
+      padding: 28px 24px !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 20px !important;
+      box-shadow:
+        0 8px 32px rgba(90,100,130,0.10),
+        0 2px 8px rgba(90,100,130,0.04),
+        inset 0 1px 0 rgba(255,255,255,0.35),
+        inset 0 -1px 0 rgba(255,255,255,0.12) !important;
+      position: relative !important;
+      overflow: hidden !important;
+      transition:
+        transform 750ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 750ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 750ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+    /* 毛玻璃装饰光弧 */
+    #panel-overview .ov-action-bar::before {
+      content: '' !important;
+      position: absolute !important;
+      top: -50px !important; right: -30px !important;
+      width: 150px !important; height: 150px !important;
+      background: radial-gradient(circle, rgba(27,111,255,0.10) 0%, transparent 65%) !important;
+      border-radius: 50% !important;
+      pointer-events: none !important;
+      animation: none !important;
+    }
+    #panel-overview .ov-action-bar::after {
+      content: '' !important;
+      position: absolute !important;
+      bottom: -40px !important; left: -20px !important;
+      width: 120px !important; height: 120px !important;
+      background: radial-gradient(circle, rgba(139,92,246,0.08) 0%, transparent 65%) !important;
+      border-radius: 50% !important;
+      pointer-events: none !important;
+    }
+    #panel-overview .ov-action-bar:hover {
+      transform: translateY(-4px) scale(1.008);
+      box-shadow:
+        0 12px 40px rgba(90,100,130,0.14),
+        0 4px 12px rgba(90,100,130,0.06),
+        inset 0 1px 0 rgba(255,255,255,0.45),
+        inset 0 -1px 0 rgba(255,255,255,0.18) !important;
+      border-color: rgba(255,255,255,0.40) !important;
+    }
+    #panel-overview .ov-action-bar:active {
+      transform: translateY(0) scale(0.99);
+      box-shadow:
+        0 4px 16px rgba(90,100,130,0.10),
+        0 1px 4px rgba(90,100,130,0.04),
+        inset 0 1px 0 rgba(255,255,255,0.30),
+        inset 0 -1px 0 rgba(255,255,255,0.10) !important;
+      transition-duration: 400ms !important;
+    }
+    #panel-overview .ov-action-bar h2 {
+      color: var(--text-primary) !important;
+      font-size: 16px !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.01em !important;
+    }
+    #panel-overview .ov-action-bar p {
+      color: var(--text-secondary) !important;
+      font-size: 12px !important;
+      margin-top: 4px !important;
+    }
+    /* 操作区标题图标 */
+    .ov-action-header {
+      display: flex !important;
+      align-items: center !important;
+      gap: 12px !important;
+      position: relative !important;
+      z-index: 1 !important;
+    }
+    .ov-action-header-icon {
+      width: 44px !important; height: 44px !important;
+      border-radius: 14px !important;
+      background: linear-gradient(135deg, rgba(27,111,255,0.18), rgba(27,111,255,0.08)) !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      flex-shrink: 0 !important;
+      box-shadow: 0 2px 8px rgba(27,111,255,0.08) !important;
+    }
+    .ov-action-header-icon svg {
+      width: 22px !important; height: 22px !important;
+      stroke: #1B6FFF !important;
+    }
+    /* 操作按钮组 */
+    .ov-action-buttons {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 10px !important;
+      position: relative !important;
+      z-index: 1 !important;
+    }
+    .ov-action-buttons-row {
+      display: flex !important;
+      gap: 10px !important;
+    }
+    #panel-overview .ov-action-bar button {
+      border-radius: 14px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.01em !important;
+      position: relative !important;
+      z-index: 1 !important;
+    }
+    #panel-overview .ov-action-bar #run-now-btn {
+      background: linear-gradient(135deg, #1B6FFF 0%, #0A3ECC 100%) !important;
+      border: none !important;
+      color: #FFFFFF !important;
+      padding: 12px 24px !important;
+      font-size: 13px !important;
+      box-shadow: 0 4px 16px rgba(27,111,255,0.25) !important;
+      transition: all 900ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+    #panel-overview .ov-action-bar #run-now-btn:hover {
+      transform: translateY(-2px) scale(1.02) !important;
+      box-shadow: 0 8px 24px rgba(27,111,255,0.35) !important;
+    }
+    #panel-overview .ov-action-bar #run-now-btn:active {
+      transform: translateY(0) scale(0.98) !important;
+      box-shadow: 0 2px 8px rgba(27,111,255,0.20) !important;
+      transition-duration: 600ms !important;
+    }
+    #panel-overview .ov-action-bar #dry-run-btn {
+      background: rgba(27,111,255,0.08) !important;
+      border: 1px solid rgba(27,111,255,0.18) !important;
+      color: #1B6FFF !important;
+      padding: 12px 24px !important;
+      font-size: 13px !important;
+      transition: all 900ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+    #panel-overview .ov-action-bar #dry-run-btn:hover {
+      background: rgba(27,111,255,0.14) !important;
+      border-color: rgba(27,111,255,0.30) !important;
+      transform: translateY(-2px) scale(1.02) !important;
+    }
+    #panel-overview .ov-action-bar #dry-run-btn:active {
+      transform: translateY(0) scale(0.98) !important;
+      transition-duration: 600ms !important;
+    }
+    /* 刷新按钮 — 小圆圈 */
+    .ov-refresh-btn {
+      width: 44px !important;
+      height: 44px !important;
+      min-width: 44px !important;
+      border-radius: 50% !important;
+      background: rgba(27,111,255,0.08) !important;
+      border: 1px solid rgba(27,111,255,0.16) !important;
+      color: #1B6FFF !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 0 !important;
+      transition: all 900ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+      box-shadow: none !important;
+    }
+    .ov-refresh-btn:hover {
+      background: rgba(27,111,255,0.14) !important;
+      border-color: rgba(27,111,255,0.30) !important;
+      color: #0A3ECC !important;
+      transform: translateY(-1px) scale(1.06) !important;
+      box-shadow: 0 4px 12px rgba(27,111,255,0.10) !important;
+    }
+    .ov-refresh-btn:active {
+      transform: scale(0.92) !important;
+      box-shadow: none !important;
+      transition-duration: 600ms !important;
+    }
+
+    /* ── 运行记录区：高级玻璃卡片 ── */
+    #panel-overview .ov-hist-panel {
+      background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFF 100%) !important;
+      border-radius: 20px !important;
+      border: 1px solid rgba(27,111,255,0.10) !important;
+      box-shadow:
+        0 8px 32px rgba(27,111,255,0.06),
+        0 2px 8px rgba(0,0,0,0.02) !important;
+      padding: 24px !important;
+      overflow: hidden !important;
+      position: relative !important;
+      transition:
+        transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 700ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 700ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+    #panel-overview .ov-hist-panel:hover {
+      transform: translateY(-3px) scale(1.005);
+      box-shadow:
+        0 12px 40px rgba(27,111,255,0.10),
+        0 4px 12px rgba(27,111,255,0.04) !important;
+      border-color: rgba(27,111,255,0.16) !important;
+    }
+    #panel-overview .ov-hist-panel:active {
+      transform: translateY(0) scale(0.995);
+      box-shadow:
+        0 4px 16px rgba(27,111,255,0.06),
+        0 1px 4px rgba(0,0,0,0.01) !important;
+      transition-duration: 400ms !important;
+    }
+    /* 顶部装饰蓝色渐变条 */
+    #panel-overview .ov-hist-panel::before {
+      content: '' !important;
+      position: absolute !important;
+      top: 0 !important; left: 24px !important; right: 24px !important;
+      height: 2px !important;
+      background: linear-gradient(90deg,
+        transparent 0%,
+        rgba(27,111,255,0.30) 20%,
+        rgba(139,92,246,0.25) 50%,
+        rgba(27,111,255,0.30) 80%,
+        transparent 100%
+      ) !important;
+      border-radius: 0 0 2px 2px !important;
+    }
+    #panel-overview .ov-hist-panel h2 {
+      color: var(--text-primary) !important;
+      font-weight: 700 !important;
+      font-size: 15px !important;
+      letter-spacing: -0.01em !important;
+      margin-bottom: 16px !important;
+    }
+    /* 表头设计 — sticky 固定在滚动容器顶部 */
+    #panel-overview .ov-hist-panel thead {
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 2 !important;
+      background: #F8FAFF !important;
+    }
+    #panel-overview .ov-hist-panel .ov-th {
+      color: var(--text-muted) !important;
+      font-size: 10px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.08em !important;
+      text-transform: uppercase !important;
+      border-bottom: 1px solid rgba(27,111,255,0.08) !important;
+      padding: 10px 16px !important;
+    }
+    /* 表格行增强 */
+    #panel-overview .ov-hist-panel tbody tr {
+      border-bottom: 1px solid rgba(27,111,255,0.05) !important;
+      transition: all 700ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+    #panel-overview .ov-hist-panel tbody tr:last-child { border-bottom: none !important; }
+    #panel-overview .ov-hist-panel tbody tr:hover {
+      background: rgba(27,111,255,0.04) !important;
+      transform: translateX(4px) !important;
+    }
+    #panel-overview .ov-hist-panel tbody tr:active {
+      transform: translateX(2px) scale(0.995) !important;
+      transition-duration: 400ms !important;
+    }
+    #panel-overview .ov-hist-panel td {
+      padding: 14px 16px !important;
+      font-size: 12px !important;
+      color: var(--text-secondary) !important;
+    }
+    /* 状态胶囊美化 */
+    #panel-overview .ov-hist-panel .ov-badge {
+      padding: 3px 12px !important;
+      font-size: 11px !important;
+      font-weight: 600 !important;
+      border-radius: 999px !important;
+      letter-spacing: 0.02em !important;
+    }
+
+    /* ── 运行记录滚动容器：默认显示7行高度，滚动查看更多 ── */
+    .ov-hist-scroll-wrap {
+      max-height: 336px;       /* 约 7 行 × 48px */
+      overflow-y: auto;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(27,111,255,0.15) transparent;
+    }
+    .ov-hist-scroll-wrap::-webkit-scrollbar {
+      width: 5px;
+    }
+    .ov-hist-scroll-wrap::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .ov-hist-scroll-wrap::-webkit-scrollbar-thumb {
+      background: rgba(27,111,255,0.15);
+      border-radius: 3px;
+    }
+    .ov-hist-scroll-wrap::-webkit-scrollbar-thumb:hover {
+      background: rgba(27,111,255,0.30);
+    }
+
+    /* ── 概览底部统计条（浅蓝毛玻璃配色）── */
+    .ov-bottom-stats {
+      display: flex !important;
+      gap: 24px !important;
+      padding: 14px 0 0 !important;
+      margin-top: 16px !important;
+      border-top: 1px solid rgba(27,111,255,0.10) !important;
+      position: relative !important;
+      z-index: 1 !important;
+    }
+    .ov-bottom-stat-item {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 2px !important;
+    }
+    .ov-bottom-stat-label {
+      font-size: 10px !important;
+      color: var(--text-muted) !important;
+      text-transform: uppercase !important;
+      letter-spacing: 0.06em !important;
+      font-weight: 600 !important;
+    }
+    .ov-bottom-stat-value {
+      font-size: 13px !important;
+      font-weight: 700 !important;
+      color: var(--text-primary) !important;
+      font-family: 'JetBrains Mono', monospace !important;
+    }
+
+
+   </style>
 </head>
 <body class="bg-base text-slate-100 min-h-screen flex flex-col lg:flex-row overflow-x-hidden">
 
@@ -2624,7 +2996,7 @@
         <div id="ov-stats-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6 relative z-[1]">
 
           <!-- 卡片 1：「运行状态」深度重构 (Telemetric Ring Design) -->
-          <div class="ov-card ov-card--status m3-card-glow flex items-center gap-5 p-6 bg-gradient-to-br from-[#1B6FFF] to-[#0A3ECC] text-white rounded-3xl shadow-lg shadow-blue-500/20 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-blue-500/30 cursor-default relative overflow-hidden">
+          <div class="ov-card ov-card--status m3-card-glow flex items-center gap-5 p-6 bg-gradient-to-br from-[#1B6FFF] to-[#0A3ECC] text-white rounded-3xl shadow-lg shadow-blue-500/20 cursor-default relative overflow-hidden">
             <!-- 浮动背景光斑 -->
             <div class="absolute -right-8 -top-8 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -2654,7 +3026,7 @@
           </div>
 
           <!-- 卡片 2：已推送文章（白底 + 渐变 Sparkline） -->
-          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-500/10 hover:border-blue-500/30 cursor-default flex flex-col justify-between">
+          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 cursor-default flex flex-col justify-between">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 <div class="ov-icon-base ov-icon-blue">
@@ -2678,7 +3050,7 @@
           </div>
 
           <!-- 卡片 3：Token 使用（白底 + 渐变 Sparkline） -->
-          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-500/10 hover:border-blue-500/30 cursor-default flex flex-col justify-between">
+          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 cursor-default flex flex-col justify-between">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 <div class="ov-icon-base ov-icon-violet">
@@ -2703,7 +3075,7 @@
           </div>
 
           <!-- 卡片 4：调度状态 / 下次运行 -->
-          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-500/10 hover:border-blue-500/30 cursor-default flex flex-col justify-between">
+          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 cursor-default flex flex-col justify-between">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 <div class="ov-icon-base ov-icon-blue">
@@ -2727,52 +3099,83 @@
           </div>
 
         </div>
- <!-- Action Panel (Toolbar Style) -->
-        <div class="ov-action-bar m3-ripple-light rounded-2xl border border-blue-500/15 bg-white/80 backdrop-blur-md p-4 flex items-center justify-between shadow-sm">
-          <div class="space-y-0.5 self-start sm:self-center">
-            <h2 class="text-base font-semibold text-slate-800">快捷操作</h2>
-            <p class="text-xs text-slate-500">手动触发、试运行以及热重载刷新机器人状态</p>
 
-              </div>
- <div class="flex items-center gap-2.5 w-full sm:w-auto">
-            <button id="run-now-btn" onclick="triggerRun()" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white rounded-xl font-semibold text-xs transition-all shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30">
-              <i data-lucide="play" class="w-3.5 h-3.5"></i>
-              立即运行
-            </button>
-            <button id="dry-run-btn" onclick="triggerDryRun()" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-5 py-2.5 border border-blue-500/20 hover:border-blue-500/40 hover:bg-blue-500/5 active:scale-95 text-blue-600 rounded-xl font-semibold text-xs transition-all">
-              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-              试运行
-            </button>
-            <button onclick="fetchStatus(); spinRefreshIcon(document.getElementById('overview-refresh-spinner'));" class="p-2.5 border border-blue-500/20 hover:bg-blue-500/5 active:scale-95 rounded-xl text-blue-600 hover:text-blue-500 transition-all" title="刷新状态">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5" id="overview-refresh-spinner"></i>
-            </button>
+        <!-- ── Red Zone: 快捷操作 × 运行记录 双栏高级感布局 ── -->
+        <div class="ov-bottom-zone">
+
+        <!-- 快捷操作 — 深色沉浸卡片 -->
+        <div class="ov-action-bar m3-ripple-light">
+          <div class="ov-action-header">
+            <div class="ov-action-header-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+              </svg>
+            </div>
+            <div>
+              <h2>快捷操作</h2>
+              <p>手动触发、试运行以及热重载刷新机器人状态</p>
+            </div>
+          </div>
+
+          <div class="ov-action-buttons">
+            <div class="ov-action-buttons-row">
+              <button id="run-now-btn" onclick="triggerRun()" class="flex-1 flex items-center justify-center gap-2">
+                <i data-lucide="play" class="w-4 h-4"></i>
+                立即运行
+              </button>
+              <button id="dry-run-btn" onclick="triggerDryRun()" class="flex-1 flex items-center justify-center gap-2">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+                试运行
+              </button>
+              <button onclick="fetchStatus(); spinRefreshIcon(document.getElementById('overview-refresh-spinner'));" class="ov-refresh-btn" title="刷新状态">
+                <i data-lucide="refresh-cw" class="w-4 h-4" id="overview-refresh-spinner"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 底部迷你统计 -->
+          <div class="ov-bottom-stats">
+            <div class="ov-bottom-stat-item">
+              <span class="ov-bottom-stat-label">总运行</span>
+              <span class="ov-bottom-stat-value" id="ov-stat-total-runs">--</span>
+            </div>
+            <div class="ov-bottom-stat-item">
+              <span class="ov-bottom-stat-label">成功率</span>
+              <span class="ov-bottom-stat-value" id="ov-stat-success-rate">--</span>
+            </div>
+            <div class="ov-bottom-stat-item">
+              <span class="ov-bottom-stat-label">累计推送</span>
+              <span class="ov-bottom-stat-value" id="ov-stat-total-pushed">--</span>
+            </div>
+          </div>
         </div>
 
-        <!-- History Brief -->
+        <!-- 运行记录 — 高级玻璃卡片 -->
         <div class="ov-hist-panel m3-card-glow">
-          <h2 class="text-sm font-semibold">最近 5 次运行</h2>
-          <div class="overflow-x-auto mt-3">
+          <h2>最近运行记录</h2>
+          <div class="ov-hist-scroll-wrap">
             <table class="w-full text-left text-xs">
               <thead>
                 <tr>
-                  <th scope="col" class="px-4 py-2 ov-th">运行时间 ID</th>
-                  <th scope="col" class="px-4 py-2 ov-th">状态</th>
-                  <th scope="col" class="px-4 py-2 ov-th">抓取篇数</th>
-                  <th scope="col" class="px-4 py-2 ov-th">推送篇数</th>
-                  <th scope="col" class="px-4 py-2 ov-th">失败信源</th>
-                  <th scope="col" class="px-4 py-2 ov-th text-right">Tokens 统计 (S1 / S2)</th>
+                  <th scope="col" class="ov-th">运行时间</th>
+                  <th scope="col" class="ov-th">状态</th>
+                  <th scope="col" class="ov-th">抓取</th>
+                  <th scope="col" class="ov-th">推送</th>
+                  <th scope="col" class="ov-th">失败</th>
+                  <th scope="col" class="ov-th text-right">Tokens</th>
                 </tr>
               </thead>
               <tbody id="brief-history-rows">
-                <!-- Skeleton loader -->
                 <tr class="animate-pulse">
                   <td colspan="6" class="px-4 py-8 text-center text-slate-400">正在获取运行日志...</td>
                 </tr>
               </tbody>
             </table>
-                 </div>
-
+          </div>
         </div>
+
+        </div><!-- /ov-bottom-zone -->
+
       </section>
 
       <!-- ==================== PANEL 2: HISTORY ==================== -->
@@ -4300,7 +4703,7 @@
 
     async function fetchRecentBriefs() {
       try {
-        const response = await fetch(`${API_BASE}/history?limit=15`);
+        const response = await fetch(`${API_BASE}/history?limit=100`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
 
@@ -4335,9 +4738,9 @@
           tokensCountEl.textContent = formatTokensCompact(latestTotal);
         }
 
-        // ── 表格：仅渲染前 5 条 ──
+        // ── 表格：渲染全部运行记录（滚动查看更多）──
         if (runList && runList.length > 0) {
-          runList.slice(0, 5).forEach(run => {
+          runList.forEach(run => {
             const tokenUsage = run.token_usage || {};
             const s1 = tokenUsage.stage1 || {};
             const s2 = tokenUsage.stage2 || {};
@@ -4367,6 +4770,20 @@
         } else {
           container.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">暂无任何历史运行记录</td></tr>`;
         }
+
+        // ── 填充底部迷你统计 ──
+        try {
+          const totalRuns = runList.length;
+          const successCount = runList.filter(r => r.status === 'success').length;
+          const totalPushed = runList.reduce((acc, r) => acc + (r.articles_pushed ?? r.pushed_count ?? 0), 0);
+          const totalRunsEl = document.getElementById('ov-stat-total-runs');
+          const successRateEl = document.getElementById('ov-stat-success-rate');
+          const totalPushedEl = document.getElementById('ov-stat-total-pushed');
+          if (totalRunsEl) totalRunsEl.textContent = String(totalRuns);
+          if (successRateEl) successRateEl.textContent = totalRuns > 0 ? Math.round(successCount / totalRuns * 100) + '%' : '--';
+          if (totalPushedEl) totalPushedEl.textContent = totalPushed + ' 篇';
+        } catch (e) { /* ignore stats errors */ }
+
       } catch (err) {
         console.error(err);
       }
@@ -6734,11 +7151,35 @@
       if (activeItem) moveNavSlider(activeItem);
     }
 
-    /** 概览卡片入场重播 — v5 Organic Breathe 版 */
+    /** 释放单张统计卡片的 animation-fill:forwards 冻结 */
+    function _releaseStatCardTransform(card) {
+      card.style.animation = 'none';
+      card.style.opacity = '1';
+    }
+
+    /** 为单张统计卡片设置 animationend 释放 + setTimeout 兜底 */
+    function _setupStatCardRelease(card) {
+      const onEnd = (e) => {
+        if (e.animationName === 'm3-slide-in') {
+          _releaseStatCardTransform(card);
+          card.removeEventListener('animationend', onEnd);
+        }
+      };
+      card.addEventListener('animationend', onEnd);
+      // 兜底：animation-delay + duration + 150ms 缓冲
+      const delay = parseFloat(getComputedStyle(card).animationDelay) || 0;
+      setTimeout(() => {
+        _releaseStatCardTransform(card);
+        card.removeEventListener('animationend', onEnd);
+      }, (delay + 0.5 + 0.15) * 1000);
+    }
+
+    /** 概览卡片入场重播 — v8.1 入场→释放 版 */
     function triggerOverviewEnterAnimation() {
       const panel = document.getElementById('panel-overview');
       if (!panel) return;
-      // 收集所有 v5 概览卡片和装饰元素
+
+      // 1. 非 stat-card 的装饰元素：重播入场动画
       const animatedEls = panel.querySelectorAll(
         '.ov-card-1, .ov-blue-base, .ov-clock-wrap, .ov-action-bar, .ov-hist-panel, .ov-decor-orb'
       );
@@ -6748,7 +7189,70 @@
         el.offsetHeight; // 强制 reflow
         el.style.animation = saved || '';
       });
+
+      // 2. 4 张统计卡片：先清除 inline override → 强制 reflow → CSS 动画重播 → animationend 释放
+      const statCards = panel.querySelectorAll('#ov-stats-grid .ov-card');
+      statCards.forEach(card => {
+        // 移除上次释放遗留的 inline 样式，让 CSS animation 重新接管
+        card.style.removeProperty('animation');
+        card.style.removeProperty('opacity');
+        // 强制 reflow 重启动画
+        card.style.animation = 'none';
+        card.offsetHeight;
+        card.style.removeProperty('animation');
+        // 动画结束后释放 transform
+        _setupStatCardRelease(card);
+      });
+
+      // 3. 底部双栏区域：同样处理 forwards 冻结
+      const bottomZone = panel.querySelector('.ov-bottom-zone');
+      if (bottomZone) {
+        bottomZone.style.removeProperty('animation');
+        bottomZone.style.removeProperty('opacity');
+        bottomZone.style.animation = 'none';
+        bottomZone.offsetHeight;
+        bottomZone.style.removeProperty('animation');
+        const bzOnEnd = (e) => {
+          if (e.animationName === 'm3-slide-in') {
+            bottomZone.style.animation = 'none';
+            bottomZone.style.opacity = '1';
+            bottomZone.removeEventListener('animationend', bzOnEnd);
+          }
+        };
+        bottomZone.addEventListener('animationend', bzOnEnd);
+        setTimeout(() => {
+          bottomZone.style.animation = 'none';
+          bottomZone.style.opacity = '1';
+          bottomZone.removeEventListener('animationend', bzOnEnd);
+        }, 1100);
+      }
     }
+
+    /** 首次加载时也为统计卡片设置 animationend 释放（非面板切换场景） */
+    window.addEventListener('DOMContentLoaded', () => {
+      const panel = document.getElementById('panel-overview');
+      if (!panel) return;
+      panel.querySelectorAll('#ov-stats-grid .ov-card').forEach(card => {
+        _setupStatCardRelease(card);
+      });
+      // 底部区域
+      const bottomZone = panel.querySelector('.ov-bottom-zone');
+      if (bottomZone) {
+        const bzOnEnd = (e) => {
+          if (e.animationName === 'm3-slide-in') {
+            bottomZone.style.animation = 'none';
+            bottomZone.style.opacity = '1';
+            bottomZone.removeEventListener('animationend', bzOnEnd);
+          }
+        };
+        bottomZone.addEventListener('animationend', bzOnEnd);
+        setTimeout(() => {
+          bottomZone.style.animation = 'none';
+          bottomZone.style.opacity = '1';
+          bottomZone.removeEventListener('animationend', bzOnEnd);
+        }, 1100);
+      }
+    });
 
     /** 为通用卡片/按钮添加 m3-card-glow 和 m3-ripple */
     function enhanceM3Interactions() {
