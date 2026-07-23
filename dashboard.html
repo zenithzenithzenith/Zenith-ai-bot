@@ -183,6 +183,12 @@
       padding-left: 0.5rem;
       margin-bottom: 1rem;
     }
+    .markdown-body p {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.5rem;
+      line-height: 1.6;
+    }
     .markdown-body li {
       position: relative;
       padding-left: 1rem;
@@ -480,15 +486,47 @@
       background-size: 200% 100% !important;
     }
 
-    /* 侧边栏 v2.0 徽章 */
-    .bg-slate-800.text-slate-500 {
-      background: rgba(27,111,255,0.08) !important;
-      color: #1B6FFF !important;
-    }
-
     /* 概览大数字高亮 */
     #overview-pushed-count { color: #1B6FFF !important; font-size: 2rem !important; font-weight: 800 !important; }
     #overview-status-text  { color: #1B6FFF !important; font-weight: 700 !important; }
+
+    /* 日志"跳到最新"按钮强制白色底+hover白色 */
+    #btn-scroll-bottom { background: #FFFFFF !important; color: #334155 !important; border-color: rgba(203,213,225,0.8) !important; }
+    #btn-scroll-bottom:hover { background: #F1F5F9 !important; color: #0F172A !important; border-color: #94A3B8 !important; box-shadow: 0 10px 25px rgba(0,0,0,0.12) !important; }
+
+    /* ── 全局按钮hover修正：原色加深，默认hover加深蓝 ── */
+    /* 历史记录"去重库" */
+    #btn-goto-dedup { background: rgba(27,111,255,0.06) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
+    #btn-goto-dedup:hover { background: rgba(27,111,255,0.14) !important; color: #1A5FD6 !important; border-color: rgba(27,111,255,0.35) !important; }
+
+    /* 信源管理"添加信源" */
+    #btn-toggle-add-feed { background: #1B6FFF !important; }
+    #btn-toggle-add-feed:hover { background: #1556D6 !important; }
+
+    /* 筛选偏好"保存配置" */
+    #btn-save-filter { background: #059669 !important; }
+    #btn-save-filter:hover { background: #047857 !important; }
+
+    /* 筛选偏好"以当前偏好试运行预览" */
+    #btn-dry-run { background: #1B6FFF !important; }
+    #btn-dry-run:hover { background: #1556D6 !important; }
+
+    /* 报告预览"刷新最新推送" */
+    #btn-refresh-preview { background: rgba(27,111,255,0.08) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
+    #btn-refresh-preview:hover { background: #1B6FFF !important; color: #FFFFFF !important; border-color: #1B6FFF !important; }
+
+    /* 报告预览"复制原始内容" */
+    #preview-copy-btn { background: rgba(27,111,255,0.06) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
+    #preview-copy-btn:hover { background: rgba(27,111,255,0.14) !important; color: #1556D6 !important; border-color: rgba(27,111,255,0.35) !important; }
+
+    /* 写推文"选择Skill" */
+    #btn-select-skill { background: rgba(27,111,255,0.06) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
+    #btn-select-skill:hover { background: rgba(27,111,255,0.14) !important; color: #1556D6 !important; border-color: rgba(27,111,255,0.35) !important; }
+
+    /* AIGC去重"复制结果" */
+    #dedup-copy-btn { background: rgba(27,111,255,0.08) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; cursor: pointer !important; }
+    #dedup-copy-btn:hover { background: #1B6FFF !important; color: #FFFFFF !important; border-color: #1B6FFF !important; }
+
 
     /* ── panel-overview Material You 升级 ── */
     #panel-overview .devops-card {
@@ -1169,14 +1207,18 @@
       transform: scale(1.03);
     }
 
-    /* ── 7. Toggle 开关升级（加粗滑块 + 弹性） ── */
+    /* ── 7. Toggle 开关升级（加粗滑块 + 弹性 + 点击缩放） ── */
     .toggle {
       border-radius: 999px !important;
       height: 24px !important;
       width: 44px !important;
       transition: background-color 300ms var(--m3-ease-standard),
                   border-color 300ms var(--m3-ease-standard),
-                  box-shadow 300ms var(--m3-ease-standard);
+                  box-shadow 300ms var(--m3-ease-standard),
+                  transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .toggle:active {
+      transform: scale(0.90) !important;
     }
     .toggle::after {
       width: 18px !important;
@@ -1186,13 +1228,21 @@
       border-radius: 50% !important;
       transition: transform 350ms cubic-bezier(0.34, 1.56, 0.64, 1),
                   width 200ms var(--m3-ease-standard),
-                  height 200ms var(--m3-ease-standard);
+                  height 200ms var(--m3-ease-standard),
+                  box-shadow 300ms var(--m3-ease-standard);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
     }
     .toggle.on::after {
       transform: translateX(20px) !important;
+      box-shadow: 0 2px 8px rgba(27,111,255,0.35) !important;
     }
     .toggle.on {
-      box-shadow: 0 0 12px rgba(27,111,255,0.30) !important;
+      box-shadow: 0 0 14px rgba(27,111,255,0.35) !important;
+      animation: toggle-glow-pulse 2s ease-in-out infinite;
+    }
+    @keyframes toggle-glow-pulse {
+      0%, 100% { box-shadow: 0 0 12px rgba(27,111,255,0.30); }
+      50%      { box-shadow: 0 0 18px rgba(27,111,255,0.45); }
     }
 
     /* ── 8. 侧边栏导航项有机弧度 + 动效 ── */
@@ -2004,6 +2054,15 @@
       border-color: inherit !important;
     }
     /* ── m3-card-glow hover/active 已由 v8 规则接管，旧杀手规则已删除 ── */
+
+    /* ── 历史记录卡片 hover 微放大 ── */
+    #panel-history .card-hover {
+      transition: transform 500ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 500ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+    #panel-history .card-hover:hover {
+      transform: scale(1.01) !important;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08) !important;
+    }
 
     /* ── 弹性按钮按压反馈 — 全局去除，操作栏恢复 ── */
     .m3-btn-bounce:hover { transform: none !important; }
@@ -2912,7 +2971,6 @@
           </div>
         </div>
         <div class="flex items-center gap-1">
-          <span class="text-[10px] bg-slate-800 text-slate-500 px-1.5 py-0.5 rounded font-medium nav-item-label">v2.0</span>
           <button id="sidebar-toggle" onclick="toggleSidebar()" title="收起/展开侧边栏" class="p-1.5 rounded hover:bg-white/[0.06] text-slate-500 hover:text-slate-200 transition-all duration-200 flex items-center justify-center">
             <i data-lucide="panel-left-close" class="w-4 h-4" id="sidebar-toggle-icon"></i>
           </button>
@@ -3209,10 +3267,10 @@
             <p class="text-xs text-slate-400">展示最近 50 次机器人运行流水</p>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="switchPanel('dedup')" class="border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 hover:border-slate-500 transition-all">
+            <button id="btn-goto-dedup" onclick="switchPanel('dedup')" class="border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200 hover:border-slate-500 transition-all">
               🗂 去重库
             </button>
-            <span id="history-total-badge" class="text-xs font-semibold px-2.5 py-0.5 bg-slate-800 rounded text-slate-400">--</span>
+            <span id="history-total-badge" class="text-xs font-semibold px-2.5 py-0.5 bg-blue-500/10 text-blue-400 rounded">--</span>
           </div>
         </div>
 
@@ -3357,7 +3415,7 @@
                   <i data-lucide="target" class="w-4 h-4 text-blue-400"></i>
                   关注重点领域 (INTEREST_FOCUS)
                 </label>
-                <span class="text-[9px] px-1.5 py-0.5 bg-slate-800 text-slate-500 rounded uppercase font-semibold">必填</span>
+                <span class="text-[9px] px-1.5 py-0.5 bg-blue-500/10 text-blue-400 rounded uppercase font-semibold">必填</span>
               </div>
               <textarea id="filter-form-interest" placeholder="多个关注词用英文逗号分隔..." class="w-full bg-[var(--bg-overlay)] border border-[var(--border-default)] focus:border-[var(--accent-blue)] rounded-lg p-3 text-xs font-mono text-slate-200 outline-none leading-relaxed min-h-[60px] max-h-[120px] overflow-y-auto"></textarea>
               <span class="text-[11px] text-slate-500 block">大模型决策时会主动提拉包含这些关注词文章的权重。</span>
@@ -3369,7 +3427,7 @@
                   <i data-lucide="shield-alert" class="w-4 h-4 text-red-400"></i>
                   明确排除话题 (EXCLUDE_TOPICS)
                 </label>
-                <span class="text-[9px] px-1.5 py-0.5 bg-slate-800 text-slate-500 rounded uppercase font-semibold">必填</span>
+                <span class="text-[9px] px-1.5 py-0.5 bg-blue-500/10 text-blue-400 rounded uppercase font-semibold">必填</span>
               </div>
               <textarea id="filter-form-exclude" placeholder="多个排除词用英文逗号分隔..." class="w-full bg-[var(--bg-overlay)] border border-[var(--border-default)] focus:border-[var(--accent-blue)] rounded-lg p-3 text-xs font-mono text-slate-200 outline-none leading-relaxed min-h-[60px] max-h-[120px] overflow-y-auto"></textarea>
               <span class="text-[11px] text-slate-500 block">排除词列表。即使文章包含技术词汇，若含有此词的促销水文依然会被强行抹除。</span>
@@ -3381,7 +3439,7 @@
                   <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
                   T1 补充规则 (CUSTOM_T1_RULE)
                 </label>
-                <span class="text-[9px] px-1.5 py-0.5 bg-slate-800 text-slate-500 rounded uppercase font-semibold">可选</span>
+                <span class="text-[9px] px-1.5 py-0.5 bg-blue-500/10 text-blue-400 rounded uppercase font-semibold">可选</span>
               </div>
               <textarea id="filter-form-t1" placeholder="自定义 T1 补充规则判断偏好规则..." class="w-full bg-[var(--bg-overlay)] border border-[var(--border-default)] focus:border-[var(--accent-blue)] rounded-lg p-3 text-xs font-mono text-slate-200 outline-none leading-relaxed min-h-[60px] max-h-[120px] overflow-y-auto"></textarea>
               <span class="text-[11px] text-slate-500 block">补充微调大模型对硬核核心级别 (T1) 判断标准的额外指导偏好规则（留空则只用默认 T1）。</span>
@@ -3393,7 +3451,7 @@
                   <i data-lucide="file-warning" class="w-4 h-4 text-slate-400"></i>
                   T2 补充规则 (CUSTOM_T2_RULE)
                 </label>
-                <span class="text-[9px] px-1.5 py-0.5 bg-slate-800 text-slate-500 rounded uppercase font-semibold">可选</span>
+                <span class="text-[9px] px-1.5 py-0.5 bg-blue-500/10 text-blue-400 rounded uppercase font-semibold">可选</span>
               </div>
               <textarea id="filter-form-t2" placeholder="自定义 T2 补充规则判断偏好规则..." class="w-full bg-[var(--bg-overlay)] border border-[var(--border-default)] focus:border-[var(--accent-blue)] rounded-lg p-3 text-xs font-mono text-slate-200 outline-none leading-relaxed min-h-[60px] max-h-[120px] overflow-y-auto"></textarea>
               <span class="text-[11px] text-slate-500 block">补充微调大模型对次等速报级 (T2) 判断标准的额外规则（留空则只用默认 T2）。</span>
@@ -3462,11 +3520,17 @@
 
         <!-- Sticky bottom actions toolbar -->
         <div id="filter-sticky-bar" class="fixed bottom-0 left-0 right-0 lg:left-56 bg-surface border-t border-subtle h-14 flex items-center justify-between px-6 z-10" style="transition: left 250ms cubic-bezier(0.4, 0, 0.2, 1);">
-          <span class="text-[11px] text-slate-500">修改后请手动更新 .env 文件中对应配置项，重启 agent.py 后永久生效</span>
-          <button type="button" onclick="triggerCustomDryRun()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold shadow-lg shadow-brand-900/20 btn-press transition-all flex items-center gap-1">
-            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-            以当前偏好试运行预览
-          </button>
+          <span class="text-[11px] text-slate-500">配置修改后请点击保存，将自动写入配置文件并热加载</span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-save-filter" onclick="saveFilterConfig()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-slate-100 rounded-md text-xs font-semibold shadow-lg shadow-emerald-900/20 btn-press transition-all flex items-center gap-1">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i>
+              保存配置
+            </button>
+            <button type="button" id="btn-dry-run" onclick="triggerCustomDryRun()" class="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold shadow-lg shadow-brand-900/20 btn-press transition-all flex items-center gap-1">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              以当前偏好试运行预览
+            </button>
+          </div>
         </div>
       </section>
 
@@ -3710,9 +3774,9 @@
             <p class="text-xs text-slate-400">阅读与审查最新生成或试运行的 AI 技术硬核报告</p>
           </div>
           <div class="flex items-center gap-3">
-            <button
+            <button id="btn-refresh-preview"
               onclick="cachedPreviewReport = null; loadPreviewFromHistory();"
-              class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 hover:text-slate-200 transition-all btn-press"
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all btn-press"
               title="重新从后端加载最近一次推送报告"
             >
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 刷新最新推送
@@ -3799,7 +3863,7 @@
             <!-- Loaded dynamically by Javascript -->
           </div>
           <!-- ↓ 跳到最新 浮动按钮 -->
-          <button id="btn-scroll-bottom" onclick="scrollLogToBottom()" class="absolute right-6 top-6 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 shadow-lg border border-slate-700/50 transition-all opacity-0 pointer-events-none z-10">
+          <button id="btn-scroll-bottom" onclick="scrollLogToBottom()" class="absolute right-6 top-6 bg-white hover:bg-white text-slate-700 hover:text-slate-900 px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 shadow-lg border border-slate-200/80 hover:shadow-xl hover:border-slate-300 transition-all opacity-0 pointer-events-none z-10">
             <span>↓ 跳到最新</span>
           </button>
         </div>
@@ -3828,7 +3892,7 @@
             <!-- 隐藏的文件夹选择 input -->
             <input type="file" id="tweet-skill-dir-input" webkitdirectory mozdirectory style="display:none" onchange="onSkillDirSelected(this)">
             <!-- 选择 Skill 按钮 -->
-            <button onclick="document.getElementById('tweet-skill-dir-input').click()" class="px-2.5 py-1.5 border border-slate-700 hover:border-blue-500/50 hover:bg-blue-500/[0.06] rounded-md text-xs text-slate-300 flex items-center gap-1.5 transition-all btn-press" title="选择包含 SKILL.md 的 skill 文件夹">
+            <button id="btn-select-skill" onclick="document.getElementById('tweet-skill-dir-input').click()" class="px-2.5 py-1.5 border border-slate-700 hover:border-blue-500/50 hover:bg-blue-500/[0.06] rounded-md text-xs text-slate-300 flex items-center gap-1.5 transition-all btn-press" title="选择包含 SKILL.md 的 skill 文件夹">
               <i data-lucide="folder-open" class="w-3.5 h-3.5 text-blue-400" id="tweet-select-skill-icon"></i>
               <span>选择 Skill</span>
             </button>
@@ -4549,15 +4613,15 @@
 
     function statusBadge(status) {
       const map = {
-        'success':     ['bg-green-500/15 text-green-400 border-green-500/30',  '✅ 成功'],
-        'failed':      ['bg-red-500/15 text-red-400 border-red-500/30',        '❌ 失败'],
-        'error':       ['bg-red-500/15 text-red-400 border-red-500/30',        '❌ 失败'],
-        'running':     ['bg-blue-500/15 text-blue-400 border-blue-500/30',     '⏳ 运行中'],
-        'skipped':     ['bg-slate-700 text-slate-400 border-slate-600',         '⏭ 跳过'],
-        'no_content':  ['bg-slate-700 text-slate-400 border-slate-600',         '📭 无内容'],
+        'success':     ['ov-badge ov-badge-success',  '✓ 成功'],
+        'failed':      ['ov-badge ov-badge-error',    '✕ 失败'],
+        'error':       ['ov-badge ov-badge-error',    '✕ 失败'],
+        'running':     ['ov-badge ov-badge-running',  '<span class="ov-badge-dot"></span>运行中'],
+        'skipped':     ['ov-badge ov-badge-muted',    '跳过'],
+        'no_content':  ['ov-badge ov-badge-muted',    '无内容'],
       };
-      const [cls, lbl] = map[status] || ['bg-slate-700 text-slate-400 border-slate-600', status || '未知'];
-      return `<span class="${cls} rounded-full px-2 py-0.5 text-xs font-bold border">${escapeHTML(lbl)}</span>`;
+      const [cls, lbl] = map[status] || ['ov-badge ov-badge-muted', status || '未知'];
+      return `<span class="${cls}">${lbl}</span>`;
     }
     function statusClass(status) {
       const m = { success: 'bg-green-500/15 text-green-400 border-green-500/30',
@@ -4695,7 +4759,7 @@
           document.getElementById('overview-pushed-count').textContent = '0';
           document.getElementById('overview-tokens-count').textContent = '0';
           document.getElementById('overview-tokens-usage').textContent = '暂无运行数据';
-          if (summaryEl) summaryEl.textContent = '服务正常就绪 · 等待首次运行';
+          if (summaryEl) summaryEl.textContent = isWorkflowRunning ? '服务运行中 · 等待首次运行完成' : '服务正常就绪 · 等待首次运行';
         }
 
         // Live countdown sync
@@ -4853,7 +4917,7 @@
       } catch(e) { console.warn('[Poll] Error getting last known ID:', e); }
 
       while (Date.now() - start < maxWaitMs) {
-        await new Promise(r => setTimeout(r, 6000));  // 每6秒轮询一次
+        await new Promise(r => setTimeout(r, 500));  // 每500ms轮询一次
         try {
           const resp = await fetch(`${API_BASE}/history?limit=1`, {
             headers: authHeaders()
@@ -5051,7 +5115,7 @@
             <div class="flex items-center gap-3">
               <i data-lucide=\"chevron-down\" id=\"hist-chevron-${run.run_id}\" class=\"w-4 h-4 text-slate-500 transition-transform\"></i>
               <span class=\"font-mono text-xs font-semibold text-slate-300\">${run.run_id}</span>
-              <span class=\"text-[10px] border px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${statusClass(run.status)}\">${run.status}</span>
+              ${statusBadge(run.status)}
             </div>
             <div class="flex items-center gap-4 text-xs text-slate-500">
               <span class=\"font-medium flex items-center gap-1\"><i data-lucide=\"send\" class=\"w-3.5 h-3.5\"></i> ${run.articles_pushed ?? run.pushed_count ?? 0} 篇</span>
@@ -5328,6 +5392,33 @@
 
     function saveEnvPrompt() {
       showToast("请手动更新 .env 文件中对应配置项，重启 agent.py 后永久生效", "warning");
+    }
+
+    async function saveFilterConfig() {
+      const interest = document.getElementById('filter-form-interest').value.trim();
+      const exclude = document.getElementById('filter-form-exclude').value.trim();
+      const t1 = document.getElementById('filter-form-t1').value.trim();
+      const t2 = document.getElementById('filter-form-t2').value.trim();
+      const ageHours = parseInt(document.getElementById('filter-form-age-hours').value) || 24;
+      const allowNoTime = document.getElementById('filter-form-allow-no-time-toggle').classList.contains('on');
+
+      try {
+        const resp = await authFetch(`${API_BASE}/config/filter`, {
+          method: 'POST',
+          body: JSON.stringify({
+            interest_focus: interest,
+            exclude_topics: exclude,
+            custom_t1_rule: t1,
+            custom_t2_rule: t2,
+            max_article_age_hours: ageHours,
+            allow_no_time_articles: allowNoTime,
+          })
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        showToast('✅ 筛选偏好已保存，配置已热加载生效', 'success');
+      } catch (err) {
+        showToast('❌ 保存失败: ' + err.message, 'error');
+      }
     }
 
     async function triggerCustomDryRun() {
