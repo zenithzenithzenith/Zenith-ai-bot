@@ -56,30 +56,74 @@ def filter_and_rewrite_task(articles: list, run_id: str = None) -> list:
     ai = AIService()
     results = []
     
-    total = len(articles)
-    for idx, a in enumerate(articles):
-        # Update progress periodically
-        if run_id and total > 0 and idx % 3 == 0:
+    processed_ok = 0
+    processed_skip = 0
+    processed_fail = 0
+
+    from agent import _mark_article_status, safe_parse_llm_json
+    from core.llm_client import LLMNetworkError
+    from db import get_db
+    try:
+        db_ctx = get_db()
+    except Exception:
+        db_ctx = None
+    db = db_ctx.__enter__() if db_ctx else None
+
+    try:
+        total = len(articles)
+        for idx, a in enumerate(articles):
+            article_id = a.get("id") or a.get("url") or a.get("link", "unknown")
+            # Update progress periodically
+            if run_id and total > 0 and idx % 3 == 0:
+                try:
+                    from agent import registry, sync_task_to_db
+                    context = registry.get(run_id)
+                    if context:
+                        context.progress = int(40 + (idx / total) * 35)
+                        context.message = f"筛选改写中 ({idx}/{total})..."
+                        sync_task_to_db(context)
+                except Exception:
+                    pass
+                    
             try:
-                from agent import registry, sync_task_to_db
-                context = registry.get(run_id)
-                if context:
-                    context.progress = int(40 + (idx / total) * 35)
-                    context.message = f"筛选改写中 ({idx}/{total})..."
-                    sync_task_to_db(context)
-            except Exception:
-                pass
-                
-        if a.get("link") in sent_urls:
-            continue
-        tier = ai.classify_tier(a.get("title", ""), a.get("summary", ""))
-        if tier == "skip":
-            continue
-        a["tier"] = tier
-        a["rewritten"] = ai.rewrite_content(f"{a['title']}\n{a.get('summary','')}")
-        results.append(a)
-        
-    logger.info(f"筛选改写完成，保留 {len(results)} 篇")
+                if a.get("link") in sent_urls:
+                    processed_skip += 1
+                    continue
+                tier = ai.classify_tier(a.get("title", ""), a.get("summary", ""))
+                if tier == "skip":
+                    _mark_article_status(db, article_id, "SKIP")
+                    processed_skip += 1
+                    continue
+                a["tier"] = tier
+                rewritten_raw = ai.rewrite_content(f"{a['title']}\n{a.get('summary','')}")
+                a["rewritten"] = rewritten_raw
+                results.append(a)
+                processed_ok += 1
+            except LLMNetworkError as e:
+                _mark_article_status(db, article_id, "FAILED")
+                logger.error(
+                    f"[Article] id={article_id} LLM 网络错误，已标记 FAILED，"
+                    f"继续下一篇。原因: {e}"
+                )
+                processed_fail += 1
+                continue
+            except Exception as e:
+                _mark_article_status(db, article_id, "FAILED")
+                logger.error(
+                    f"[Article] id={article_id} 未知异常，已标记 FAILED，"
+                    f"继续下一篇。原因: {type(e).__name__}: {e}",
+                    exc_info=True,
+                )
+                processed_fail += 1
+                continue
+    finally:
+        if db_ctx and db:
+            db_ctx.__exit__(None, None, None)
+
+    logger.info(
+        f"[Batch] 全部文章处理完成: 成功={processed_ok}, "
+        f"跳过={processed_skip}, 失败={processed_fail}"
+    )
     return results
 
 @task
@@ -166,6 +210,12 @@ def news_pipeline_flow(run_id: str = "manual", dry_run: bool = False):
     from core.workflow import news_pipeline_flow
     news_pipeline_flow(run_id=run_id)
     """
+    from core.config import get_settings, load_filter_preferences_from_file
+    settings = get_settings()
+    file_prefs = load_filter_preferences_from_file()
+    if file_prefs:
+        settings.filter_preferences = file_prefs
+
     articles = scrape_task(run_id=run_id)
     filtered = filter_and_rewrite_task(articles, run_id=run_id)
     result = notify_task(filtered, run_id, dry_run=dry_run)

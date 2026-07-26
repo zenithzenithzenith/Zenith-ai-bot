@@ -48,3 +48,5 @@ browserforge>=1.0.0
 agno>=2.0.0
 
 # AI生成
+
+ratelimit>=2.2.1

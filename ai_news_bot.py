@@ -25,7 +25,8 @@ import threading
 import pytz
 import feedparser
 import requests
-from scrapling import Fetcher
+import random
+from scrapling.fetchers import Fetcher
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 # 修复 #3: 增加 tenacity 重试组件导入
@@ -36,9 +37,9 @@ load_dotenv()
 
 from channels.base import BaseChannel, ChannelMessage
 from channels.registry import ChannelRegistry, initialize_channels
-# UPGRADE-04: 语义去重（基于标题向量相似度，避免同事件多次推送）
-from core.semantic_dedup import is_semantically_duplicate, add_articles_to_index, reset_semantic_session
+from core.llm_client import _acquire_llm_token, LLMNetworkError, call_llm_with_backoff, LLM_RPM_LIMIT, LLM_WINDOW_SEC
 
+# UPGRADE-04: 语义去重（基于标题向量相似度，避免同事件多次推送）
 class ArticleDict(dict):
     def __getattr__(self, name):
         try:
@@ -49,181 +50,13 @@ class ArticleDict(dict):
         self[name] = value
 
 
-# ==================== 1. CONFIG SERVICE (REPLACED) ====================
-# 校验配置
-settings = get_settings()
-
-if settings.wxpusher_enabled and not settings.wx_app_token:
-    logging.warning("WX_APP_TOKEN 未配置，WxPusher 渠道已自动禁用")
-    os.environ["WXPUSHER_ENABLED"] = "false"
-    settings.wxpusher_enabled = False
-if settings.wxpusher_enabled and not settings.wx_uid:
-    logging.warning("WX_UID 未配置，WxPusher 渠道已自动禁用")
-    os.environ["WXPUSHER_ENABLED"] = "false"
-    settings.wxpusher_enabled = False
-
-# ==================== 2. DEDUPLICATION SERVICE ====================
-
-
-class DeduplicationService:
-    """去重服务 — 基于 SQLAlchemy ORM（替代 sent_articles.json + filelock）
-
-    所有方法保持 @classmethod 接口签名不变，确保 agent.py 调用处零修改。
-    """
-
-    @classmethod
-    def health_check(cls) -> dict:
-        """返回去重库健康统计信息"""
-        from db import get_db, Article
-        from sqlalchemy import func
-
-        with get_db() as db:
-            record_count = db.query(func.count(Article.id)).scalar() or 0
-            oldest_pushed = db.query(func.min(Article.pushed_at)).scalar()
-
-        oldest_record = oldest_pushed.isoformat() if oldest_pushed else ""
-
-        # 数据库文件大小（仅 SQLite 适用）
-        db_size_kb = 0.0
-        try:
-            from db.database import DATABASE_URL
-            if DATABASE_URL.startswith("sqlite"):
-                import re as _re
-                # 从 sqlite:///path 中提取文件路径
-                db_path = DATABASE_URL.replace("sqlite:///", "")
-                if os.path.exists(db_path):
-                    db_size_kb = os.path.getsize(db_path) / 1024.0
-        except Exception:
-            pass
-
-        return {
-            "record_count": record_count,
-            "db_size_kb": round(db_size_kb, 2),
-            "has_backup": False,  # 数据库模式不再需要 JSON 备份
-            "oldest_record": oldest_record,
-            "engine": "sqlalchemy",
-        }
-
-    @classmethod
-    def load_sent_urls(cls) -> set:
-        """加载所有已推送文章的 URL 集合（用于去重判断）"""
-        from db import get_db, Article
-
-        with get_db() as db:
-            rows = db.query(Article.url).all()
-            return {row[0] for row in rows}
-
-    @classmethod
-    def save_sent_urls(cls, new_articles: list, run_id: str = None):
-        """保存新推送的文章到数据库，并清理 30 天前的旧记录。
-
-        Args:
-            new_articles: 文章字典列表，需包含 link/url, title, tier, source 字段。
-            run_id: 可选的运行批次 ID。
-        """
-        if not new_articles:
-            return
-        from db import get_db, Article
-        import hashlib
-
-        now_utc = datetime.now(pytz.utc)
-
-        with get_db() as db:
-            for a in new_articles:
-                url = a.get('link', a.get('url', ''))
-                if not url:
-                    continue
-
-                # 跳过已存在的 URL（幂等写入）
-                exists = db.query(Article.id).filter(Article.url == url).first()
-                if exists:
-                    continue
-
-                # 计算 content_hash（如有正文）
-                content_hash = None
-                body = a.get('body_text', '')
-                if body:
-                    content_hash = hashlib.md5(body.encode('utf-8')).hexdigest()
-
-                article = Article(
-                    url=url,
-                    title=a.get('title', ''),
-                    tier=a.get('tier', 'T2'),
-                    source=a.get('source', ''),
-                    pushed_at=now_utc,
-                    run_id=run_id,
-                    content_hash=content_hash,
-                )
-                db.add(article)
-
-            # 清理 30 天前的旧记录
-            thirty_days_ago = now_utc - timedelta(days=30)
-            deleted_count = db.query(Article).filter(
-                Article.pushed_at < thirty_days_ago
-            ).delete(synchronize_session=False)
-
-            if deleted_count:
-                logging.info(f"去重库自动清理：移除 {deleted_count} 条超过 30 天的旧记录")
-
-        total = len(new_articles)
-        logging.info(f"去重库成功同步，本批次写入 {total} 条记录")
-
-    @classmethod
-    def load_all_records(cls) -> list:
-        """加载所有已推送文章记录，按推送时间降序"""
-        from db import get_db, Article
-
-        with get_db() as db:
-            rows = db.query(Article).order_by(Article.pushed_at.desc()).all()
-            return [row.to_dict() for row in rows]
-
-    @classmethod
-    def delete_record(cls, url: str) -> dict:
-        """删除指定 URL 的去重记录"""
-        from db import get_db, Article
-
-        with get_db() as db:
-            deleted = db.query(Article).filter(Article.url == url).delete(
-                synchronize_session=False
-            )
-            if not deleted:
-                return {"deleted": False, "error": "未找到该 URL 的记录"}
-
-            remaining = db.query(Article).count()
-            return {"deleted": True, "url": url, "remaining": remaining}
-
-    @classmethod
-    def clear_all(cls) -> dict:
-        """清空全部去重记录"""
-        from db import get_db, Article
-
-        with get_db() as db:
-            db.query(Article).delete(synchronize_session=False)
-            return {"cleared": True, "message": "去重库已清空，下次运行将重新评估所有文章"}
-
-def _try_extract_date_from_url(url: str):
-    """从 URL 路径中尝试提取发布日期，返回 timezone-aware datetime 或 None"""
-    if not url:
-        return None
-    patterns = [
-        r'/(\d{4})/(\d{2})/(\d{2})/',
-        r'/(\d{4})-(\d{2})-(\d{2})[/-]',
-        r'[_-](\d{4})(\d{2})(\d{2})[_-]',
-        r'/releases/tag/[^/]*?(\d{4})-(\d{2})-(\d{2})',
-        r'/blog/(\d{4})-(\d{2})-(\d{2})',
-    ]
-    for pat in patterns:
-        m = re.search(pat, url)
-        if m:
-            try:
-                y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
-                if 2020 <= y <= 2030 and 1 <= mo <= 12 and 1 <= d <= 31:
-                    return datetime(y, mo, d, tzinfo=pytz.utc)
-            except Exception:
-                continue
-    return None
-
-# ==================== 3. SCRAPER SERVICE ====================
+_SCRAPER_UA_LIST = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:126.0) Gecko/20100101 Firefox/126.0",
+]
 
 class ScraperService:
     def __init__(self):
@@ -236,11 +69,58 @@ class ScraperService:
             }
             logging.info(f"ScraperService HTTP/HTTPS 全局会话已配置网络代理: {get_settings().http_proxy}")
 
-        # 修复 N1【抓取根因】：scrapling 新版本 Fetcher() 不存在有效的构造参数，stealthy 伪装已是默认行为；代理需要每次 get() 调用时透传
-        self.fetcher = Fetcher()  # 简洁初始化，不传已弃用的构造参数
-        self._proxies = proxies_dict  # 保存代理配置，各抓取方法调用 get() 时自行透传
+        self.fetcher = Fetcher
+        self._proxies = proxies_dict
         # 修复 N2【速度】：记录各节点本次运行的失败计数，失败 2 次后自动跳过该节点，仅实例级有效无需持久化
         self._node_fail_count = {}
+
+    def _fetch_url(self, url: str) -> object:
+        """封装 Fetcher 配置与请求，统一在 get() 前使用 configure() 配置 API"""
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/125.0.0.0 Safari/537.36"
+            ),
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Referer": "https://www.google.com/",
+        }
+        try:
+            self.fetcher.configure(adaptive=True)
+        except Exception:
+            pass
+        return self.fetcher.get(url, timeout=15, proxies=self._proxies, headers=headers)
+
+    def _get_scraper_headers(self) -> dict:
+        return {
+            "User-Agent":      random.choice(_SCRAPER_UA_LIST),
+            "Accept":          "application/rss+xml,application/xml,text/xml,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8",
+            "Accept-Encoding": "gzip, deflate",
+            "Connection":      "keep-alive",
+            "Cache-Control":   "no-cache",
+        }
+
+    def _fetch_rss_source(self, url: str, source_name: str) -> list:
+        try:
+            resp = requests.get(
+                url,
+                headers=self._get_scraper_headers(),
+                timeout=12,           # 单源最长等待 12 秒
+                allow_redirects=True,
+                proxies=self._proxies,
+            )
+            resp.raise_for_status()
+            parsed = feedparser.parse(resp.text)
+            if parsed.bozo and not parsed.entries:
+                raise RuntimeError(f"feedparser 解析失败: {parsed.bozo_exception}")
+            return self._parse_feed_entries(parsed.entries, source_name)
+        except requests.HTTPError as e:
+            raise RuntimeError(f"HTTP {e.response.status_code}") from e
+        except requests.Timeout:
+            raise RuntimeError("连接超时 (>12s)") from None
+        except Exception as e:
+            raise RuntimeError(str(e)) from e
 
     def fetch_from_rsshub(self, route: str) -> bytes:
         """多镜像容灾机制获取 RSSHub 路由"""
@@ -255,7 +135,7 @@ class ScraperService:
             def _fetch_node():
                 url = f"{base_url.rstrip('/')}{route}"
                 logging.info(f"尝试从 RSSHub 节点 [{base_url}] 获取 {route}...")
-                response = self.fetcher.get(url, timeout=15, proxies=self._proxies)  # 修复 N1：透传实例代理配置
+                response = self._fetch_url(url)
                 if response.status != 200 or not response.body:
                     raise Exception(f"HTTP {response.status} or empty body")
                 return response.body
@@ -274,7 +154,7 @@ class ScraperService:
         url = "https://www.anthropic.com/news"
         logging.info("启动 Anthropic 官网直接网页抓取备份方案...")
         try:
-            response = self.fetcher.get(url, timeout=15, proxies=self._proxies)  # 修复 N1：透传实例代理配置
+            response = self._fetch_url(url)
             if response.status != 200:
                 return []
             soup = BeautifulSoup(response.body, 'html.parser')
@@ -344,7 +224,7 @@ class ScraperService:
     ) -> list:
         logging.info(f"启动通用 HTML 兜底爬取方案: {url}...")
         try:
-            response = self.fetcher.get(url, timeout=15, proxies=self._proxies)  # 修复 N1：透传实例代理配置
+            response = self._fetch_url(url)
             if response.status != 200:
                 logging.error(f"通用 HTML 爬取失败，状态码: {response.status}")
                 return []
@@ -476,32 +356,69 @@ class ScraperService:
             min_title_len=8
         )
 
-    def _parse_feed_entries(self, entries, source_name) -> list:
-        parsed = []
+    def _parse_feed_entries(self, entries: list, source_name: str) -> list:
+        """
+        通用 RSS 条目解析器 — 不绑定任何特定领域或站点。
+        自动适配所有符合 RSS 2.0 / Atom 规范的 Feed。
+        """
+        articles = []
         for entry in entries:
-            # 兼容 atom 升级和 rss 结构
-            published_parsed = entry.get('published_parsed', None)
-            if not published_parsed:
-                published_parsed = entry.get('updated_parsed', None)
+            # ── 标题（必填，空标题直接跳过）─────────────────────
+            title = (getattr(entry, "title", None) or "").strip()
+            if not title:
+                continue
+            
+            # ── 链接（必填，无链接跳过）──────────────────────────
+            link = (getattr(entry, "link", None) or "").strip()
+            if not link:
+                continue
+            
+            # ── 正文（优先级：content > summary > title）─────────
+            content = ""
+            if hasattr(entry, "content") and entry.content:
+                content = entry.content[0].get("value", "")
+            elif hasattr(entry, "summary"):
+                content = entry.summary or ""
+            elif hasattr(entry, "description"):
+                content = entry.description or ""
+            
+            # 移除 HTML 标签，保留纯文本
+            content = re.sub(r"<[^>]+>", " ", content).strip()
+            
+            # ── 发布时间（宽松处理，获取不到则用当前时间）──────────
+            pub_time = ""
+            for attr in ("published", "updated", "created"):
+                val = getattr(entry, attr, None)
+                if val:
+                    pub_time = val
+                    break
+            
+            published_parsed = getattr(entry, "published_parsed", None) or getattr(entry, "updated_parsed", None)
 
-            # 获取摘要
-            summary = entry.get('summary', '') or entry.get('description', '')
-            if summary:
-                # 剔除 HTML 标记
-                summary = BeautifulSoup(summary, 'html.parser').get_text(strip=True)
+            articles.append({
+                "title":        title,
+                "url":          link,
+                "link":         link,
+                "content":      content[:2000],  # 截断防止 token 溢出
+                "summary":      content[:2000],
+                "source":       source_name,
+                "publish_time": pub_time,
+                "published_parsed": published_parsed,
+            })
+        MAX_ARTICLES_PER_SOURCE = getattr(get_settings(), "max_articles_per_source", 30)
 
-            title = entry.get('title', '')
-            link = entry.get('link', '')
+        if len(articles) > MAX_ARTICLES_PER_SOURCE:
+            # 按 publish_time 降序排序，保留最新的 N 篇
+            articles.sort(
+                key=lambda x: str(x.get("publish_time", "")),
+                reverse=True
+            )
+            articles = articles[:MAX_ARTICLES_PER_SOURCE]
+            logging.info(
+                f"[信源截断] 信源 [{source_name}] 文章数超过上限，已截取最新 {MAX_ARTICLES_PER_SOURCE} 篇"
+            )
 
-            if title and link:
-                parsed.append({
-                    'title': title.strip(),
-                    'link': link.strip(),
-                    'published_parsed': published_parsed,
-                    'summary': summary.strip()[:300],  # 截取前 300 字用作 Stage 1 概览
-                    'source': source_name
-                })
-        return parsed
+        return articles
 
     def _fetch_feed_with_retry(self, feed: dict) -> tuple:
         """对单个信源进行抓取，结合 tenacity 重试与熔断机制"""
@@ -510,7 +427,7 @@ class ScraperService:
         breaker = SourceCircuitBreaker.get(name)
 
         @retry(
-            retry=retry_if_exception_type((Exception,)),
+            retry=retry_if_exception_type((RuntimeError, Exception)),
             stop=stop_after_attempt(3),
             wait=wait_exponential(multiplier=1, min=2, max=10),
             reraise=True,
@@ -518,8 +435,21 @@ class ScraperService:
         def _fetch_with_tenacity():
             articles, failed_info = self._fetch_single_source(feed)
             if failed_info:
-                raise Exception(failed_info["error"])
-            return articles
+                raise RuntimeError(failed_info["error"])
+            MAX_ARTICLES_PER_SOURCE = getattr(get_settings(), "max_articles_per_source", 30)
+
+        if len(articles) > MAX_ARTICLES_PER_SOURCE:
+            # 按 publish_time 降序排序，保留最新的 N 篇
+            articles.sort(
+                key=lambda x: str(x.get("publish_time", "")),
+                reverse=True
+            )
+            articles = articles[:MAX_ARTICLES_PER_SOURCE]
+            logging.info(
+                f"[信源截断] 信源 [{source_name}] 文章数超过上限，已截取最新 {MAX_ARTICLES_PER_SOURCE} 篇"
+            )
+
+        return articles
 
         @breaker
         def _execute():
@@ -533,6 +463,7 @@ class ScraperService:
             url = feed.get('url', f"RSSHub {feed.get('route', '')}")
             return [], {
                 "name": name,
+                "source": name,
                 "url": url,
                 "error": "CircuitBreakerOpen"
             }
@@ -541,12 +472,13 @@ class ScraperService:
             url = feed.get('url', f"RSSHub {feed.get('route', '')}")
             return [], {
                 "name": name,
+                "source": name,
                 "url": url,
                 "error": str(e)
             }
 
     def _fetch_single_source(self, feed: dict) -> tuple:
-        """在并发子线程中独立获取单条 Feed (TASK-09)"""
+        """在并发子线程中独立获取单条 Feed (TASK-09) — 通用解析无特定站点特判"""
         import time
         from core.metrics import scraper_latency, scraper_fetch_total
         from core.tracing import tracer
@@ -563,23 +495,16 @@ class ScraperService:
             try:
                 if ftype in ('rss', 'atom'):
                     url = feed['url']
-                    response = self.fetcher.get(url, timeout=15, proxies=self._proxies)  # 修复 N1：透传实例代理配置
-                    if response.status == 200:
-                        parsed_feed = feedparser.parse(response.body)
-                        source_articles = self._parse_feed_entries(parsed_feed.entries, name)
-                    else:
-                        # 对于 RSS，如果在 fetch_all_sources 失败，也尝试兜底网页抓取 (针对 Mistral AI Blog)
-                        if "Mistral" in name:
-                            logging.warning(f"源 [{name}] RSS 抓取失败，正在尝试官网本地网页兜底抓取...")
-                            source_articles = self._scrape_mistral_fallback()
-                        
-                        if not source_articles:
-                            failed_info = {
-                                "name": name,
-                                "url": url,
-                                "error": f"HTTP {response.status}"
-                            }
-                            logging.error(f"源 [{name}] 抓取失败，状态码: {response.status}")
+                    try:
+                        source_articles = self._fetch_rss_source(url, name)
+                    except Exception as err:
+                        failed_info = {
+                            "name": name,
+                            "source": name,
+                            "url": url,
+                            "error": str(err)
+                        }
+                        logging.error(f"源 [{name}] 抓取失败: {err}")
                 elif ftype == 'rsshub':
                     route = feed['route']
                     xml_data = self.fetch_from_rsshub(route)
@@ -587,28 +512,29 @@ class ScraperService:
                         parsed_feed = feedparser.parse(xml_data)
                         source_articles = self._parse_feed_entries(parsed_feed.entries, name)
                     else:
-                        logging.warning(f"源 [{name}] RSSHub 节点拉取全盘失效，正在尝试官网本地静态爬取兜底...")
-                        if "Anthropic" in name:
-                            source_articles = self._scrape_anthropic_fallback()
-                        elif "DeepMind" in name:
-                            source_articles = self._scrape_deepmind_fallback()
-                        elif "Meta" in name:
-                            source_articles = self._scrape_meta_fallback()
-                        elif "Mistral" in name:  # 修复 N3【信源丢失】：补充 rsshub 分支下缺失的 Mistral 兜底触发路径
-                            source_articles = self._scrape_mistral_fallback()
-                            
-                        # 容灾兜底检查
-                        if not source_articles:
-                            failed_info = {
-                                "name": name,
-                                "url": f"RSSHub {route}",
-                                "error": "所有镜像实例均请求超时且本地兜底也失败"
-                            }
-                            logging.error(f"源 [{name}] 所有可用抓取手段及官网解析容灾方案均告失败")
+                        failed_info = {
+                            "name": name,
+                            "source": name,
+                            "url": f"RSSHub {route}",
+                            "error": "所有镜像实例均请求超时"
+                        }
+                        logging.error(f"源 [{name}] 所有可用 RSSHub 镜像节点拉取失败")
+                else:
+                    url = feed.get('url', feed.get('route', ''))
+                    try:
+                        source_articles = self._fetch_rss_source(url, name)
+                    except Exception as err:
+                        failed_info = {
+                            "name": name,
+                            "source": name,
+                            "url": url,
+                            "error": str(err)
+                        }
             except Exception as e:
                 url = feed.get('url', f"RSSHub {feed.get('route', '')}")
                 failed_info = {
                     "name": name,
+                    "source": name,
                     "url": url,
                     "error": str(e)
                 }
@@ -629,55 +555,63 @@ class ScraperService:
             
         return source_articles, failed_info
 
-    def fetch_all_sources(self) -> tuple:
-        """并发抓取加速，完美做到多线程写保护安全 (TASK-09)"""
-        all_articles = []
-        failed_sources = []
-        
-        # 修复 #2: ThreadPoolExecutor 并发组件已提升至顶部，此处免于局部重复 import
-        
-        # PROD-2: 使用 _fetch_feed_with_retry 替代直接调用 _fetch_single_source
-        feeds = get_settings().load_feeds()
+    def fetch_all_sources(self, feeds: list = None) -> tuple:
+        """并发抓取加速，完美做到多线程写保护安全，最多8个工作线程，整批30秒超时强制收尾"""
+        if feeds is None:
+            feeds = get_settings().load_feeds()
+
         total_feeds = len(feeds)
         logging.info(f"[FETCH_SUMMARY] 开始并发抓取，共 {total_feeds} 个激活信源")
+        results, failed = [], []
         
-        # 采用最多 6 个工作线程并发处理 (TASK-09)
-        with ThreadPoolExecutor(max_workers=6) as executor:
-            futures = {executor.submit(self._fetch_feed_with_retry, feed): feed for feed in feeds}
-
-            for future in as_completed(futures):
-                feed = futures[future]
-                name = feed['name']
-                try:
-                    articles, failed_info = future.result()
-                    # 线程安全：仅在主线程中将数据累加至列表
-                    if articles:
-                        all_articles.extend(articles)
-                        logging.info(f"[FETCH_SUMMARY] 源 [{name}] 抓取成功，获得 {len(articles)} 篇文章")
-                    if failed_info:
-                        failed_sources.append(failed_info)
-                        logging.warning(
-                            f"[SOURCE_FAILED] 源={failed_info['name']} "
-                            f"url={failed_info['url']} error={failed_info['error']}"
-                        )
-                except Exception as e:
-                    logging.error(f"[SOURCE_FAILED] 源={name} error=重试3次后仍失败: {e}")
-                    failed_sources.append({
-                        "name": name,
-                        "url": feed.get('url', f"RSSHub {feed.get('route', '')}"),
-                        "error": f"重试3次后仍失败: {e}"
-                    })
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            futures = {
+                executor.submit(self._fetch_feed_with_retry, feed): feed
+                for feed in feeds
+            }
+            try:
+                for future in as_completed(futures, timeout=30):
+                    feed = futures[future]
+                    try:
+                        articles, err = future.result(timeout=3)
+                        if err:
+                            err_msg = err["error"] if isinstance(err, dict) and "error" in err else str(err)
+                            failed.append({
+                                "name": feed["name"],
+                                "source": feed["name"],
+                                "url": feed.get('url', f"RSSHub {feed.get('route', '')}"),
+                                "error": err_msg
+                            })
+                        else:
+                            results.extend(articles)
+                    except Exception as e:
+                        failed.append({
+                            "name": feed["name"],
+                            "source": feed["name"],
+                            "url": feed.get('url', f"RSSHub {feed.get('route', '')}"),
+                            "error": str(e)
+                        })
+            except TimeoutError:
+                logging.warning("[FETCH_SUMMARY] 整批抓取超过全局 30 秒超时限制，自动收取已完成信源并跳过未完成任务")
+                for future, feed in futures.items():
+                    if not future.done():
+                        future.cancel()
+                        failed.append({
+                            "name": feed["name"],
+                            "source": feed["name"],
+                            "url": feed.get('url', f"RSSHub {feed.get('route', '')}"),
+                            "error": "全局超时(30s)被跳过"
+                        })
         
-        # PROD-2: 结构化抓取汇总日志
-        success_count = total_feeds - len(failed_sources)
+        success_count = total_feeds - len(failed)
         logging.info(
             f"[FETCH_SUMMARY] 抓取完成: 成功 {success_count}/{total_feeds}, "
-            f"失败 {len(failed_sources)}/{total_feeds}, "
-            f"共 {len(all_articles)} 篇原始文章"
+            f"失败 {len(failed)}/{total_feeds}, "
+            f"共 {len(results)} 篇原始文章"
         )
-        # Convert all articles to ArticleDict and attach timezone-aware published_time
+
         normalized_articles = []
-        for a in all_articles:
+        for a in results:
             art = ArticleDict(a)
             if 'published_parsed' not in art:
                 art['published_parsed'] = None
@@ -691,14 +625,14 @@ class ScraperService:
                 except Exception:
                     pass
             if art['published_time'] is None:
-                inferred = _try_extract_date_from_url(art.get('link', ''))
+                inferred = _try_extract_date_from_url(art.get('link', art.get('url', '')))
                 if inferred:
                     art['published_time'] = inferred
                     art['_time_inferred'] = True
                     logging.debug(f"从 URL 推断发布时间: {art.get('title','?')[:40]} -> {inferred.date()}")
             normalized_articles.append(art)
 
-        return normalized_articles, failed_sources
+        return normalized_articles, failed
 
     def filter_articles_by_time(self, articles: list) -> list:
         filtered = []
@@ -763,7 +697,7 @@ class ScraperService:
         """三级优先深度正文提取，正文截取上限扩容至 3000 字 (TASK-06)"""
         logging.info(f"正在拉取目标文章正文进行高纯度提取: {url}")
         try:
-            response = self.fetcher.get(url, timeout=15, proxies=self._proxies)  # 修复 N1：透传实例代理配置
+            response = self._fetch_url(url)
             if response.status != 200:
                 # 修复 N4【可观测性】：为非 200 的正文抓取失败添加可见的 warning 日志，403 单独提示检查伪装配置
                 if response.status == 403:
@@ -841,6 +775,132 @@ class ScraperService:
         recent_articles = self.filter_articles_by_time(raw_articles)
         return recent_articles
 
+
+# ==================== 3. DEDUPLICATION SERVICE ====================
+
+class DeduplicationService:
+    """去重服务（基于 SQLAlchemy ORM，替代 sent_articles.json + filelock）"""
+
+    @classmethod
+    def health_check(cls) -> dict:
+        """返回去重库健康统计信息"""
+        from db import get_db, Article
+        from sqlalchemy import func
+
+        with get_db() as db:
+            record_count = db.query(func.count(Article.id)).scalar() or 0
+            oldest_pushed = db.query(func.min(Article.pushed_at)).scalar()
+
+        oldest_record = oldest_pushed.isoformat() if oldest_pushed else ""
+
+        db_size_kb = 0.0
+        try:
+            from db.database import DATABASE_URL
+            if DATABASE_URL.startswith("sqlite"):
+                db_path = DATABASE_URL.replace("sqlite:///", "")
+                if os.path.exists(db_path):
+                    db_size_kb = os.path.getsize(db_path) / 1024.0
+        except Exception:
+            pass
+
+        return {
+            "record_count": record_count,
+            "db_size_kb": round(db_size_kb, 2),
+            "has_backup": False,
+            "oldest_record": oldest_record,
+            "engine": "sqlalchemy",
+        }
+
+    @classmethod
+    def load_sent_urls(cls) -> set:
+        """加载所有已推送文章的 URL 集合（用于去重判断）"""
+        from db import get_db, Article
+
+        with get_db() as db:
+            rows = db.query(Article.url).all()
+            return {row[0] for row in rows}
+
+    @classmethod
+    def save_sent_urls(cls, new_articles: list, run_id: str = None):
+        """保存新推送的文章到数据库，并清理 30 天前的旧记录"""
+        if not new_articles:
+            return
+        from db import get_db, Article
+        import hashlib
+
+        now_utc = datetime.now(pytz.utc)
+
+        with get_db() as db:
+            for a in new_articles:
+                url = a.get('link', a.get('url', ''))
+                if not url:
+                    continue
+
+                exists = db.query(Article.id).filter(Article.url == url).first()
+                if exists:
+                    continue
+
+                content_hash = None
+                body = a.get('body_text', '')
+                if body:
+                    content_hash = hashlib.md5(body.encode('utf-8')).hexdigest()
+
+                article = Article(
+                    url=url,
+                    title=a.get('title', ''),
+                    tier=a.get('tier', 'T2'),
+                    source=a.get('source', ''),
+                    pushed_at=now_utc,
+                    run_id=run_id,
+                    content_hash=content_hash,
+                )
+                db.add(article)
+
+            thirty_days_ago = now_utc - timedelta(days=30)
+            deleted_count = db.query(Article).filter(
+                Article.pushed_at < thirty_days_ago
+            ).delete(synchronize_session=False)
+
+            if deleted_count:
+                logging.info(f"去重库自动清理：移除 {deleted_count} 条超过 30 天的旧记录")
+
+        total = len(new_articles)
+        logging.info(f"去重库成功同步，本批次写入 {total} 条记录")
+
+    @classmethod
+    def load_all_records(cls) -> list:
+        """加载所有已推送文章记录，按推送时间降序"""
+        from db import get_db, Article
+
+        with get_db() as db:
+            rows = db.query(Article).order_by(Article.pushed_at.desc()).all()
+            return [row.to_dict() for row in rows]
+
+    @classmethod
+    def delete_record(cls, url: str) -> dict:
+        """删除指定 URL 的去重记录"""
+        from db import get_db, Article
+
+        with get_db() as db:
+            deleted = db.query(Article).filter(Article.url == url).delete(
+                synchronize_session=False
+            )
+            if not deleted:
+                return {"deleted": False, "error": "未找到该 URL 的记录"}
+
+            remaining = db.query(Article).count()
+            return {"deleted": True, "url": url, "remaining": remaining}
+
+    @classmethod
+    def clear_all(cls) -> dict:
+        """清空全部去重记录"""
+        from db import get_db, Article
+
+        with get_db() as db:
+            db.query(Article).delete(synchronize_session=False)
+            return {"cleared": True, "message": "去重库已清空，下次运行将重新评估所有文章"}
+
+
 # ==================== 4. AI SERVICE ====================
 
 def log_before_sleep(retry_state):
@@ -870,6 +930,7 @@ class AIService:
         user_content: str,
         stage: str = "stage1"
     ) -> tuple:
+        _acquire_llm_token()  # ← 滑动窗口限速，防止触及 RPM 上限
         import time
         from core.metrics import llm_latency, llm_tokens
         from core.tracing import tracer
@@ -981,9 +1042,32 @@ class AIService:
         """Primary → Fallback 双轨 LLM 调用入口（带熔断与降级）"""
         return self._call_llm_with_fallback(system_prompt, user_content, stage)
 
+    def _build_stage1_system_prompt(self) -> str:
+        user_prefs = getattr(get_settings(), "filter_preferences", "").strip()
+        
+        user_rules_block = ""
+        if user_prefs:
+            user_rules_block = f"""
+═══════════════════════════════════════════════════════
+🔥 【用户自定义筛选偏好 — 最高优先级，必须100%严格遵守】
+{user_prefs}
+═══════════════════════════════════════════════════════
+⚠️ 以上用户规则优先于所有默认逻辑。任何不符合上述规则的文章，
+   无论内容质量多高，必须直接判定为不通过（keep: false）并说明原因。
+"""
+        
+        return f"""你是一个专业的多领域资讯筛选助手。
+{user_rules_block}
+请严格根据以上规则对资讯进行判断，返回 JSON 格式，
+包含字段：keep(bool)、reason(str)、score(0-10)。
+如果没有用户自定义规则，则基于资讯的时效性、独家性、实用性进行评分。
+禁止返回任何 Markdown 包裹符号（如 ```json），只返回纯 JSON。"""
+
     def classify_tier(self, title: str, summary: str) -> str:
         """评估单篇 AI 资讯的技术价值并分类 (T1/T2/skip)"""
+        base_stage1_prompt = self._build_stage1_system_prompt()
         system_prompt = (
+            f"{base_stage1_prompt}\n\n"
             "你是一个专家级的 AI 行业情报分析师，负责评估单篇 AI 资讯的技术价值并分类。\n"
             "分类标准如下：\n"
             "- T1（硬核核心）：大模型重大迭代、底层技术突破、重大开源项目、巨头核心技术动作。\n"
@@ -1014,41 +1098,32 @@ class AIService:
         )
         return content
 
-    def filter_stage1(
+    def _article_to_prompt_snippet(self, article: dict) -> str:
+        """每篇文章的正文最多取前 300 字符（约 150 token），标题限 100 字符"""
+        title = str(article.get("title", ""))[:100]
+        content = str(article.get("content", "") or article.get("summary", ""))[:300]
+        source = str(article.get("source", ""))[:30]
+        return f"[{source}] {title}\n{content}"
+
+    def _call_stage1_llm(
         self,
-        articles: list,
+        chunk: list,
         interest_override: str = "",
         exclude_override: str = "",
         user_id: str = "default_user",
     ) -> list:
-        # UPGRADE-03: user_id 用于从持久化记忆层读取该用户的跨会话阅读偏好，
-        # 注入下方 system prompt。默认 "default_user" 保持对既有调用方向后兼容。
-        if not articles:
+        """单批次调用 LLM 进行 Stage 1 筛选"""
+        if not chunk:
             return []
 
-        logging.info(f"开始执行 Stage 1 (硬核高纯度技术情报鉴权与筛选)，送入文章数量: {len(articles)}")
-
-        max_per_source = int(os.getenv("MAX_ARTICLES_PER_SOURCE", "3"))
-        capped_articles = []
-        source_counts = {}
-        for a in articles:
-            source = a.get('source', '未知信源')
-            count = source_counts.get(source, 0)
-            if count < max_per_source:
-                capped_articles.append(a)
-                source_counts[source] = count + 1
-        articles = capped_articles
-
         content_lines = []
-        for idx, a in enumerate(articles, 1):
-            summary_text = a['summary'][:150] if a['summary'] else "无描述，仅标题"
+        for idx, a in enumerate(chunk, 1):
+            snippet = self._article_to_prompt_snippet(a)
             if a.get('_time_unverified'):
-                summary_text = "[⚠️ 发布时间未知，请根据内容判断时效性] " + summary_text
+                snippet = "[⚠️ 发布时间未知，请根据内容判断时效性] " + snippet
             content_lines.append(
-                f"{idx}. 【信源: {a.get('source', '未知信源')}】\n"
-                f"   标题: {a['title']}\n"
-                f"   摘要: {summary_text}\n"
-                f"   链接: {a['link']}"
+                f"{idx}. {snippet}\n"
+                f"   链接: {a.get('link', '')}"
             )
         articles_text = "\n\n".join(content_lines)
 
@@ -1066,8 +1141,6 @@ class AIService:
         if custom_t2:
             focus_section += f"T2 补充规则：{custom_t2}\n"
 
-        # UPGRADE-03: 注入用户跨会话阅读偏好（点赞/跳过/收藏的历史记录）。
-        # 记忆层不可用或无数据时返回中性提示，不阻断筛选。
         try:
             from core.memory_service import get_user_preferences
             user_prefs = get_user_preferences(user_id)
@@ -1082,7 +1155,23 @@ class AIService:
         t2_min = get_settings().t2_min
         t2_max = get_settings().t2_max
 
+        filter_prefs = get_settings().filter_preferences
+        filter_section = ""
+        if filter_prefs:
+            if isinstance(filter_prefs, list):
+                rules_text = "\n".join(f"- {r}" for r in filter_prefs if str(r).strip())
+            else:
+                rules_text = str(filter_prefs).strip()
+            if rules_text:
+                filter_section = (
+                    f"\n\n【用户自定义筛选规则 — 必须严格遵守】\n"
+                    f"{rules_text}\n\n"
+                    f"以上规则优先级高于一切默认逻辑，任何不符合上述规则的文章必须被排除。"
+                )
+
+        stage1_base_prompt = self._build_stage1_system_prompt()
         system_prompt = (
+            f"{stage1_base_prompt}\n\n"
             "你是一个专家级的 AI 行业情报分析师，负责从海量的 AI 资讯中筛选出高价值情报。\n\n"
             "请阅读我提供的抓取到的 AI 资讯列表（包含序号、标题 and 摘要）。\n\n"
             "你的筛选标准放宽为两梯队：\n"
@@ -1092,7 +1181,8 @@ class AIService:
             "1. 纯版本号 patch/bugfix release：标题格式形如 \"vX.Y.Z 版本发布\" 或 \"bXXXX 版本发布\"，且正文仅含 changelog 链接、bug 修复列表、微小参数调整，无架构级变化或重大新功能；\n"
             "2. 同一工具在同一推送周期内出现多个连续版本号 release，只允许保留最新的一个，其余全部丢弃；\n"
             "3. 内容仅为\"查看完整更新日志\"类的占位 release，无任何具体功能描述的条目。\n\n"
-            f"{focus_section}\n"
+            f"{focus_section}"
+            f"{filter_section}\n\n"
             "你必须将挑选出的高价值文章分级。严格输出 JSON 对象格式：\n"
             '{"T1": [序号数组], "T2": [序号数组]}\n\n'
             f"数量强制红线：T1 (硬核核心) 必须挑选 {t1_min} 到 {t1_max} 篇；T2 (次等资讯/行业速递) 必须挑选 {t2_min} 到 {t2_max} 篇。若符合标准的绝对数量不足，则按实际极客标准输出，宁缺毋滥。\n\n"
@@ -1103,25 +1193,22 @@ class AIService:
         if custom_s1:
             system_prompt += f"\n\n用户自定义 Stage 1 补充提示词：\n{custom_s1}"
 
-
         try:
             from core.llm_router import call_llm
+            from core.config import safe_parse_json
             usage = {}
             response_text = call_llm(system_prompt=system_prompt, user_content=articles_text, usage_dict=usage, stage="stage1")
             
-            self.stage1_tokens = usage
+            if not hasattr(self, 'stage1_tokens') or self.stage1_tokens is None:
+                self.stage1_tokens = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+            for k, v in usage.items():
+                self.stage1_tokens[k] = self.stage1_tokens.get(k, 0) + v
+
             logging.info(f"Stage 1 LLM 原始决策输出: {response_text.strip()}")
 
-            cleaned = response_text.strip()
-            if cleaned.startswith("```"):
-                cleaned = re.sub(r'^```[a-zA-Z]*\s*', '', cleaned)
-                cleaned = re.sub(r'\s*```$', '', cleaned).strip()
-
-            json_match = re.search(r'\{\s*"T1"\s*:.*?"T2"\s*:.*?\}', cleaned, re.DOTALL)
-            if json_match:
-                parsed_data = json.loads(json_match.group(0))
-            else:
-                parsed_data = json.loads(cleaned)
+            parsed_data = safe_parse_json(response_text)
+            if not isinstance(parsed_data, dict):
+                parsed_data = {}
 
             selected_articles = []
             t1_indices = parsed_data.get("T1", [])
@@ -1129,27 +1216,83 @@ class AIService:
             seen_links = set()
 
             for idx in t1_indices:
-                if 1 <= idx <= len(articles):
-                    a = articles[idx - 1].copy()
+                if isinstance(idx, int) and 1 <= idx <= len(chunk):
+                    a = chunk[idx - 1].copy()
                     a['tier'] = 'T1'
                     if a['link'] not in seen_links:
                         selected_articles.append(a)
                         seen_links.add(a['link'])
 
             for idx in t2_indices:
-                if 1 <= idx <= len(articles):
-                    a = articles[idx - 1].copy()
+                if isinstance(idx, int) and 1 <= idx <= len(chunk):
+                    a = chunk[idx - 1].copy()
                     a['tier'] = 'T2'
                     if a['link'] not in seen_links:
                         selected_articles.append(a)
                         seen_links.add(a['link'])
 
-            logging.info(f"Stage 1 结束：经分级配额筛选，共保留 T1/T2 核心资讯 {len(selected_articles)} 篇")
             return selected_articles
         except Exception as e:
-            logging.error(f"Stage 1 决策解析失败: {e}。进行兜底处理...")
-            logging.warning("Stage 1 AI 筛选服务不可用，本次工作流安全降级退出，不推送任何内容。")
+            logging.error(f"Stage 1 LLM 调用或解析失败: {e}")
             return []
+
+    def filter_articles_in_chunks(
+        self,
+        articles: list,
+        interest_override: str = "",
+        exclude_override: str = "",
+        user_id: str = "default_user",
+    ) -> list:
+        """分批调用 LLM 进行 Stage 1 筛选，彻底防止超限。"""
+        STAGE1_CHUNK_SIZE = 15
+        passed = []
+        total = len(articles)
+        
+        for i in range(0, total, STAGE1_CHUNK_SIZE):
+            chunk = articles[i : i + STAGE1_CHUNK_SIZE]
+            batch_num = i // STAGE1_CHUNK_SIZE + 1
+            total_batches = (total + STAGE1_CHUNK_SIZE - 1) // STAGE1_CHUNK_SIZE
+            
+            logging.info(
+                f"[Stage1] 正在处理第 {batch_num}/{total_batches} 批，"
+                f"本批 {len(chunk)} 篇文章"
+            )
+            try:
+                result = self._call_stage1_llm(chunk, interest_override, exclude_override, user_id)
+                passed.extend(result)
+            except Exception as e:
+                logging.error(
+                    f"[Stage1] 第 {batch_num} 批 LLM 调用失败: {e}，跳过本批"
+                )
+                continue
+        
+        logging.info(f"[Stage1] 全部批次完成，共通过 {len(passed)} 篇")
+        return passed
+
+    def filter_stage1(
+        self,
+        articles: list,
+        interest_override: str = "",
+        exclude_override: str = "",
+        user_id: str = "default_user",
+    ) -> list:
+        if not articles:
+            return []
+
+        logging.info(f"开始执行 Stage 1 (硬核高纯度技术情报鉴权与筛选)，送入文章数量: {len(articles)}")
+
+        max_per_source = int(os.getenv("MAX_ARTICLES_PER_SOURCE", str(getattr(get_settings(), "max_articles_per_source", 30))))
+        capped_articles = []
+        source_counts = {}
+        for a in articles:
+            source = a.get('source', '未知信源')
+            count = source_counts.get(source, 0)
+            if count < max_per_source:
+                capped_articles.append(a)
+                source_counts[source] = count + 1
+        articles = capped_articles
+
+        return self.filter_articles_in_chunks(articles, interest_override, exclude_override, user_id)
 
     def deconstruct_stage2(self, top_articles: list) -> str:
         if not top_articles:
@@ -1401,6 +1544,12 @@ def main():
     ai = None
     # Python 顶层包裹 try-except，末尾使用 input，双重撑住终端防止闪退
     try:
+        from core.config import get_settings, load_filter_preferences_from_file
+        settings = get_settings()
+        file_prefs = load_filter_preferences_from_file()
+        if file_prefs:
+            settings.filter_preferences = file_prefs
+
         logging.info("========================================")
         logging.info(" AI 行业高净值资讯工作流 v2.0 启动")
         logging.info("========================================")

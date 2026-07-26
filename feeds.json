@@ -99,42 +99,42 @@
   },
   {
     "name": "The Verge",
-    "url": "https://www.theverge.com/rss/index.xml](https://www.theverge.com/rss/index.xml",
+    "url": "https://www.theverge.com/rss/index.xml",
     "type": "rss",
     "enabled": true,
     "description": "消费科技与数字文化报道一线"
   },
   {
     "name": "TechCrunch",
-    "url": "https://techcrunch.com/feed/](https://techcrunch.com/feed/",
+    "url": "https://techcrunch.com/feed",
     "type": "rss",
     "enabled": true,
     "description": "全球科技创投与商业头条"
   },
   {
     "name": "Wired 连线",
-    "url": "https://www.wired.com/feed/rss](https://www.wired.com/feed/rss",
+    "url": "https://www.wired.com/feed/",
     "type": "rss",
     "enabled": true,
     "description": "深度科技人文与商业长文"
   },
   {
     "name": "Rest of World",
-    "url": "https://restofworld.org/feed/](https://restofworld.org/feed/",
+    "url": "https://restofworld.org/feed/",
     "type": "rss",
     "enabled": true,
     "description": "新兴市场数字商业独家报道"
   },
   {
     "name": "The Economist",
-    "url": "https://www.economist.com/latest/rss.xml](https://www.economist.com/latest/rss.xml",
+    "url": "https://www.economist.com/science-and-technology/rss.xml",
     "type": "rss",
     "enabled": true,
     "description": "高频政经与技术洞察"
   },
   {
     "name": "爱范儿 ifanr",
-    "url": "https://www.ifanr.com/feed](https://www.ifanr.com/feed",
+    "url": "https://www.ifanr.com/feed",
     "type": "rss",
     "enabled": true,
     "description": "高品质消费科技与产品产品媒体"

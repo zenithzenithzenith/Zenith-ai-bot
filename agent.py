@@ -8,6 +8,7 @@ import json
 import logging
 import logging.handlers
 from core.config import get_settings, reload_settings, save_env_updates
+from core.llm_client import call_llm_with_backoff, LLMNetworkError
 from pydantic import ValidationError
 import os
 
@@ -172,6 +173,7 @@ class ConfigService(metaclass=ConfigServiceMeta):
     def __init__(self, *args, **kwargs):
         pass
 from db import init_db, get_db, RunRecord, RunStatusEnum, DbLock
+from sqlalchemy import func
 
 
 
@@ -256,7 +258,11 @@ def _sanitize_env_value(value: str) -> str:
 
 # ---- 补充 ConfigService 缺失的配置读写管理方法 ----
 def get_filter_config():
+    from core.config import load_filter_preferences_from_file
     settings = get_settings()
+    file_prefs = load_filter_preferences_from_file()
+    if file_prefs:
+        settings.filter_preferences = file_prefs
     return {
         "interest_focus": settings.interest_focus,
         "exclude_topics": settings.exclude_topics,
@@ -265,6 +271,7 @@ def get_filter_config():
         "max_article_age_hours": settings.max_article_age_hours,
         "allow_no_time_articles": settings.allow_no_time_articles,
         "max_articles_per_source": settings.max_articles_per_source,
+        "filter_preferences": settings.filter_preferences,
     }
 
 
@@ -280,19 +287,46 @@ def update_filter_config(body: dict, operator: str = "admin"):
         "max_article_age_hours": "max_article_age_hours",
         "allow_no_time_articles": "allow_no_time_articles",
         "max_articles_per_source": "max_articles_per_source",
+        "filter_preferences": "filter_preferences",
+        "preferences": "filter_preferences",
     }
     
     for body_key, field_name in field_map.items():
         if body_key in body:
             val = body[body_key]
-            if field_name in ("interest_focus", "exclude_topics", "custom_t1_rule", "custom_t2_rule"):
-                current_data[field_name] = str(val).strip()
+            if field_name in ("interest_focus", "exclude_topics", "custom_t1_rule", "custom_t2_rule", "filter_preferences"):
+                if isinstance(val, list):
+                    current_data[field_name] = "\n".join(str(p).strip() for p in val if str(p).strip())
+                else:
+                    current_data[field_name] = str(val).strip()
             elif field_name == "max_article_age_hours":
                 current_data[field_name] = int(val)
             elif field_name == "max_articles_per_source":
                 current_data[field_name] = int(val)
             elif field_name == "allow_no_time_articles":
                 current_data[field_name] = bool(val)
+
+    # 写入 filter_config.json 保持持久化
+    if "filter_preferences" in body or "preferences" in body:
+        pref_val = body.get("filter_preferences") or body.get("preferences") or ""
+        if isinstance(pref_val, list):
+            pref_str = "\n".join(str(p).strip() for p in pref_val if str(p).strip())
+        else:
+            pref_str = str(pref_val).strip()
+        cfg_path = os.path.join(BASE_DIR, "filter_config.json")
+        cfg_json = {}
+        if os.path.exists(cfg_path):
+            try:
+                with open(cfg_path, "r", encoding="utf-8") as f:
+                    cfg_json = json.load(f)
+            except Exception:
+                pass
+        cfg_json["filter_preferences"] = pref_str
+        try:
+            with open(cfg_path, "w", encoding="utf-8") as f:
+                json.dump(cfg_json, f, ensure_ascii=False, indent=2)
+        except Exception as ex:
+            logging.warning(f"Failed to write filter_config.json: {ex}")
 
     # 1. Schema 校验
     from core.config import AppSettings
@@ -308,7 +342,7 @@ def update_filter_config(body: dict, operator: str = "admin"):
     for body_key, field_name in field_map.items():
         if body_key in body:
             new_val = current_data[field_name]
-            old_val = getattr(settings, field_name)
+            old_val = getattr(settings, field_name, "")
             if new_val != old_val:
                 env_key = field_name.upper()
                 env_updates[env_key] = str(new_val)
@@ -672,6 +706,17 @@ def _append_run_history(result: dict) -> None:
 
     extra_json_str = json.dumps(extra_fields, ensure_ascii=False, default=str) if extra_fields else None
 
+    # ── token_usage 落盘准备 ──────────────────────────────
+    token_usage_data = result.get("token_usage") or {}
+    total_s1 = token_usage_data.get("stage1", {}).get("total_tokens", 0)
+    total_s2 = token_usage_data.get("stage2", {}).get("total_tokens", 0)
+    llm_model_str = (
+        get_settings().xiaomi_model
+        or get_settings().ollama_model
+        or "unknown"
+    )
+    # ── 结束 ─────────────────────────────────────────────
+
     try:
         with get_db() as db:
             existing = db.query(RunRecord).filter(RunRecord.run_id == run_id).first()
@@ -684,6 +729,10 @@ def _append_run_history(result: dict) -> None:
                 existing.articles_pushed = result.get("articles_pushed", 0)
                 existing.error_message = result.get("error_message") or existing.error_message
                 existing.extra_json = extra_json_str
+                # token_usage 落盘
+                existing.token_usage  = token_usage_data if token_usage_data else None
+                existing.total_tokens = total_s1 + total_s2
+                existing.llm_model    = llm_model_str
             else:
                 record = RunRecord(
                     run_id=run_id,
@@ -695,6 +744,10 @@ def _append_run_history(result: dict) -> None:
                     articles_skipped=0,
                     error_message=result.get("error_message"),
                     extra_json=extra_json_str,
+                    # token_usage 落盘
+                    token_usage=token_usage_data if token_usage_data else None,
+                    total_tokens=total_s1 + total_s2,
+                    llm_model=llm_model_str,
                 )
                 db.add(record)
             db.commit()
@@ -745,12 +798,87 @@ def _save_feeds_atomic(feeds: list) -> None:
     os.replace(tmp_file, FEEDS_FILE)
 
 
+def safe_parse_llm_json(raw: str, article_id: str = "") -> dict | list | None:
+    """
+    安全解析 LLM 返回的 JSON。
+    - 自动剥离 Markdown 代码块包裹（```json ... ```）
+    - 提取首个 {...} 或 [...] 块
+    - 解析失败时返回 None（不抛出，交给调用方决定降级策略）
+    """
+    if not raw or not raw.strip():
+        logging.error(f"[Parser] article_id={article_id} LLM 返回空字符串，跳过解析")
+        return None
+
+    # 检测是否为错误文本（非 JSON 内容的已知模式）
+    ERROR_PATTERNS = [
+        "too many requests", "rate limit", "request failed",
+        "internal server error", "bad gateway", "service unavailable",
+    ]
+    if any(p in raw.lower() for p in ERROR_PATTERNS):
+        logging.error(
+            f"[Parser] article_id={article_id} 检测到 LLM 返回的是错误文本而非 JSON，"
+            f"拒绝解析并向上抛出: {raw[:80]}"
+        )
+        # 绝对禁止将错误文本传入 json.loads，直接抛出网络异常
+        raise LLMNetworkError(f"LLM 返回错误文本（非 JSON）: {raw[:80]}")
+
+    text = raw.strip()
+    # 剥离 Markdown 代码块
+    md_match = re.search(r"```(?:json)?\s*([\s\S]+?)\s*```", text)
+    if md_match:
+        text = md_match.group(1).strip()
+    # 提取首个 JSON 对象或数组
+    brace = re.search(r"(\{[\s\S]*\}|\[[\s\S]*\])", text)
+    if brace:
+        text = brace.group(1)
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        logging.error(
+            f"[Parser] article_id={article_id} JSON 解析失败: {e}，原始片段: {text[:120]}"
+        )
+        return None
+
+
+def _mark_article_status(db, article_id: str, status: str) -> None:
+    """
+    用 SQLAlchemy 更新对应记录的 status 字段为 FAILED / SKIP 等状态。
+    """
+    if not db:
+        return
+    try:
+        from db.models import Article
+        article = None
+        if isinstance(article_id, int) or (isinstance(article_id, str) and article_id.isdigit()):
+            article = db.query(Article).filter(Article.id == int(article_id)).first()
+        if not article and isinstance(article_id, str):
+            article = db.query(Article).filter(Article.url == article_id).first()
+
+        if article:
+            if hasattr(article, "status"):
+                article.status = status
+            db.commit()
+    except Exception as e:
+        logging.warning(f"[_mark_article_status] Failed to mark status '{status}' for article_id={article_id}: {e}")
+        try:
+            db.rollback()
+        except Exception:
+            pass
+
+
 def _run_workflow_inner(
     dry_run: bool = False,
     interest_override: str = "",
     exclude_override: str = "",
     run_id: str = None
 ) -> dict:
+    from core.config import load_filter_preferences_from_file
+    settings = get_settings()
+    file_prefs = load_filter_preferences_from_file()
+    if file_prefs:
+        settings.filter_preferences = file_prefs
+
     setup_logging()
     if not run_id:
         run_id = _now_run_id()
@@ -803,48 +931,66 @@ def _run_workflow_inner(
             agent_output = response.content
             logging.info(f"Agent raw response: {agent_output}")
 
-            # Parse selected articles from agent JSON output
-            cleaned = agent_output.strip()
-            if cleaned.startswith("```"):
-                cleaned = re.sub(r'^```[a-zA-Z]*\s*', '', cleaned)
-                cleaned = re.sub(r'\s*```$', '', cleaned).strip()
+            # Parse selected articles from agent JSON output safely
+            parsed_articles = safe_parse_llm_json(agent_output)
+            if parsed_articles is None:
+                logging.warning("[Article] JSON 解析失败或 LLM 返回错误，标记 SKIP")
+                parsed_articles = []
+            elif isinstance(parsed_articles, dict):
+                parsed_articles = [parsed_articles]
 
-            parsed_articles = []
-            try:
-                json_match = re.search(r'\[\s*\{.*\}\s*\]', cleaned, re.DOTALL)
-                if json_match:
-                    parsed_articles = json.loads(json_match.group(0))
-                else:
-                    parsed_articles = json.loads(cleaned)
-            except json.JSONDecodeError as je:
-                logging.warning(f"Standard JSON parsing failed: {je}. Attempting regex fallback parser.")
-                content_to_parse = cleaned
-                json_match = re.search(r'\[\s*\{.*\}\s*\]', cleaned, re.DOTALL)
-                if json_match:
-                    content_to_parse = json_match.group(0)
-                
-                blocks = re.findall(r'\{[^{}]*\}', content_to_parse, re.DOTALL)
-                for block in blocks:
-                    item = {}
-                    for key in ["title", "link", "source", "tier", "rewritten_content", "url"]:
-                        val_match = re.search(fr'"{key}"\s*:\s*"(.*?)"\s*(?:,|\s*}})', block, re.DOTALL)
-                        if val_match:
-                            item[key] = val_match.group(1)
-                    if item:
-                        parsed_articles.append(item)
-                if not parsed_articles:
-                    raise je
-
-            # Normalize fields
+            # Normalize fields with single-article fault isolation
             selected_articles = []
-            for item in parsed_articles:
-                if not item.get("link") and item.get("url"):
-                    item["link"] = item["url"]
-                if "rewritten_content" in item:
-                    item["body_text"] = item["rewritten_content"]
-                elif "body_text" in item:
-                    item["rewritten_content"] = item["body_text"]
-                selected_articles.append(item)
+            processed_ok = 0
+            processed_skip = 0
+            processed_fail = 0
+
+            from db import get_db
+            try:
+                db_ctx = get_db()
+            except Exception:
+                db_ctx = None
+
+            db = db_ctx.__enter__() if db_ctx else None
+            try:
+                for item in parsed_articles:
+                    article_id = item.get("id") or item.get("url") or item.get("link", "unknown")
+                    try:
+                        if not item.get("link") and item.get("url"):
+                            item["link"] = item["url"]
+                        if "rewritten_content" in item:
+                            item["body_text"] = item["rewritten_content"]
+                        elif "body_text" in item:
+                            item["rewritten_content"] = item["body_text"]
+
+                        selected_articles.append(item)
+                        processed_ok += 1
+
+                    except LLMNetworkError as e:
+                        _mark_article_status(db, article_id, "FAILED")
+                        logging.error(
+                            f"[Article] id={article_id} LLM 网络错误，已标记 FAILED，继续下一篇。原因: {e}"
+                        )
+                        processed_fail += 1
+                        continue
+
+                    except Exception as e:
+                        _mark_article_status(db, article_id, "FAILED")
+                        logging.error(
+                            f"[Article] id={article_id} 未知异常，已标记 FAILED，"
+                            f"继续下一篇。原因: {type(e).__name__}: {e}",
+                            exc_info=True,
+                        )
+                        processed_fail += 1
+                        continue
+            finally:
+                if db_ctx and db:
+                    db_ctx.__exit__(None, None, None)
+
+            logging.info(
+                f"[Batch] 全部文章处理完成: 成功={processed_ok}, "
+                f"跳过={processed_skip}, 失败={processed_fail}"
+            )
 
             result["articles_fetched"] = 20
 
@@ -1157,10 +1303,20 @@ async def get_status():
     """运行状态端点，含当前任务状态和最近一次运行摘要"""
     last_run = None
     history_count = 0
+    cumulative_pushed = 0
+    total_runs = 0
     last_notify_result = None
+    total_tokens_all = 0
     try:
         with get_db() as db:
-            history_count = db.query(RunRecord).count()
+            pushed_col = getattr(RunRecord, 'pushed_count', RunRecord.articles_pushed)
+            id_col = getattr(RunRecord, 'id', RunRecord.run_id)
+            total_pushed = db.query(func.sum(pushed_col)).scalar() or 0
+            total_runs = db.query(func.count(id_col)).scalar() or 0
+            total_tokens_all = int(db.query(func.sum(RunRecord.total_tokens)).scalar() or 0)
+            history_count = total_runs
+            cumulative_pushed = int(total_pushed)
+
             latest = db.query(RunRecord).order_by(
                 RunRecord.started_at.desc()
             ).first()
@@ -1183,13 +1339,13 @@ async def get_status():
                     last_notify_result = "failed"
     except Exception:
         pass
-    next_run_info = {}
+
+    scheduler_config = _load_scheduler_config()
+    next_run = None
     try:
-        jobs = scheduler.get_jobs()
-        if jobs:
-            nxt = min((j.next_run_time for j in jobs if j.next_run_time), default=None)
-            if nxt:
-                next_run_info = {"next_run_time": nxt.astimezone(pytz.timezone("Asia/Shanghai")).isoformat()}
+        job = scheduler.get_job('main_workflow')
+        if job and job.next_run_time:
+            next_run = job.next_run_time.isoformat()
     except Exception:
         pass
     
@@ -1211,7 +1367,13 @@ async def get_status():
         "last_run": last_run,
         "last_notify_result": last_notify_result,
         "history_count": history_count,
-        **next_run_info,
+        "cumulative_pushed": int(cumulative_pushed),
+        "total_runs": int(total_runs),
+        "total_tokens_all": int(total_tokens_all),
+        "scheduler_enabled": scheduler_config.get("enabled", False),
+        "scheduler_next_run": next_run,
+        "scheduler_mode": scheduler_config.get("mode", "absolute"),
+        "next_run_time": next_run,
         "dedup_health": dedup_health,
         **dedup_health,
         "semantic_dedup_health": semantic_health,
@@ -1409,16 +1571,31 @@ SCHEDULER_CONFIG_FILE = os.path.join(BASE_DIR, "scheduler_config.json")
 
 
 def _load_scheduler_config() -> dict:
-    defaults = {"enabled": True, "times": ["08:00", "20:00"]}
+    defaults = {
+        "enabled": True,
+        "mode": "absolute",
+        "absolute_times": ["08:00", "20:00"],
+        "times": ["08:00", "20:00"],
+        "interval_seconds": 7200,
+    }
     if not os.path.exists(SCHEDULER_CONFIG_FILE):
         return defaults
     try:
         with open(SCHEDULER_CONFIG_FILE, "r", encoding="utf-8") as f:
             cfg = json.load(f)
-        if not isinstance(cfg.get("times"), list):
-            cfg["times"] = defaults["times"]
         if "enabled" not in cfg:
             cfg["enabled"] = defaults["enabled"]
+        if "mode" not in cfg:
+            cfg["mode"] = defaults["mode"]
+        if "absolute_times" not in cfg and "times" in cfg:
+            cfg["absolute_times"] = cfg["times"]
+        elif "times" not in cfg and "absolute_times" in cfg:
+            cfg["times"] = cfg["absolute_times"]
+        if "absolute_times" not in cfg:
+            cfg["absolute_times"] = defaults["absolute_times"]
+            cfg["times"] = defaults["times"]
+        if "interval_seconds" not in cfg:
+            cfg["interval_seconds"] = defaults["interval_seconds"]
         return cfg
     except Exception:
         return defaults
@@ -1433,32 +1610,7 @@ def _save_scheduler_config(cfg: dict) -> None:
 
 def _apply_scheduler_config(cfg: dict) -> None:
     """根据 cfg 重新注册所有定时任务"""
-    for job in scheduler.get_jobs():
-        if job.id.startswith("news_bot_abs_"):
-            try:
-                scheduler.remove_job(job.id)
-                logging.info(f"Removed scheduled job: {job.id}")
-            except Exception:
-                pass
-
-    if not cfg.get("enabled", True):
-        logging.info("调度器已禁用，不注册定时任务")
-        return
-
-    for t in cfg.get("times", []):
-        try:
-            hh, mm = t.strip().split(":")
-            job_id = f"news_bot_abs_{hh}_{mm}"
-            scheduler.add_job(
-                'agent:_scheduled_job_worker',
-                CronTrigger(hour=int(hh), minute=int(mm), timezone="Asia/Shanghai"),
-                id=job_id,
-                name=f"Zenith Bot Absolute {hh}:{mm}",
-                replace_existing=True,
-            )
-            logging.info(f"Registered absolute job {job_id} at {hh}:{mm}")
-        except Exception as e:
-            logging.warning(f"无法注册定时任务 {t}: {e}")
+    configure_scheduler()
 
 
 @app.get("/config/scheduler")
@@ -1472,13 +1624,27 @@ async def update_scheduler_config(request: Request, _=Depends(verify_agent_token
     cfg = _load_scheduler_config()
     if "enabled" in body:
         cfg["enabled"] = bool(body["enabled"])
-    if "times" in body:
+    if "mode" in body:
+        cfg["mode"] = str(body["mode"])
+    if "absolute_times" in body:
+        times = body["absolute_times"]
+        if isinstance(times, list):
+            cfg["absolute_times"] = [str(t) for t in times]
+            cfg["times"] = [str(t) for t in times]
+    elif "times" in body:
         times = body["times"]
-        if not isinstance(times, list):
-            raise HTTPException(status_code=400, detail="times 必须是列表")
-        cfg["times"] = [str(t) for t in times]
+        if isinstance(times, list):
+            cfg["times"] = [str(t) for t in times]
+            cfg["absolute_times"] = [str(t) for t in times]
+    if "interval_seconds" in body:
+        try:
+            cfg["interval_seconds"] = int(body["interval_seconds"])
+        except (ValueError, TypeError):
+            pass
+
     _save_scheduler_config(cfg)
-    _apply_scheduler_config(cfg)
+    # 重新配置 APScheduler job
+    configure_scheduler()
     return {"status": "ok", "config": cfg}
 
 
@@ -2618,8 +2784,9 @@ async def _step1_aigc_killer(text: str) -> str:
         if not api_key:
             raise RuntimeError("XIAOMI_API_KEY 未配置，请在系统设置中填写")
 
-        client = openai.AsyncOpenAI(api_key=api_key, base_url=base_url)
-        response = await client.chat.completions.create(
+        client = openai.OpenAI(api_key=api_key, base_url=base_url)
+        content = call_llm_with_backoff(
+            client,
             model=model,
             messages=[
                 {"role": "system", "content": AIGC_KILLER_SYSTEM_PROMPT},
@@ -2628,7 +2795,7 @@ async def _step1_aigc_killer(text: str) -> str:
             temperature=0.8,
             max_tokens=4096,
         )
-        return response.choices[0].message.content.strip()
+        return content.strip()
     except Exception as e:
         logging.error(f"AIGC-Killer Step1 failed: {e}")
         raise RuntimeError(f"Step1 AIGC-Killer 改写失败: {e}")
@@ -2670,19 +2837,19 @@ async def _step2_humanize(text: str) -> str:
 
         # ★ 中文桥接：用小米 API 翻译替代 GoogleTranslator，避免国内网络超时
         chinese_ratio = sum(1 for c in text if '\u4e00' <= c <= '\u9fff') / max(len(text), 1)
-        client = __import__("openai").AsyncOpenAI(api_key=api_key, base_url=base_url)
+        client = __import__("openai").OpenAI(api_key=api_key, base_url=base_url)
 
         if chinese_ratio > 0.1:
             # zh → en（用小米翻译）
-            r1 = await client.chat.completions.create(
+            en_text = call_llm_with_backoff(
+                client,
                 model=model,
                 messages=[
                     {"role": "system", "content": "你是专业翻译，将中文原文翻译为流畅自然的英文，只输出译文，不加解释。"},
                     {"role": "user",   "content": text},
                 ],
                 temperature=0.3, max_tokens=4096,
-            )
-            en_text = r1.choices[0].message.content.strip()
+            ).strip()
 
             result_dict = await asyncio.wait_for(
                 asyncio.to_thread(run_standard_pipeline, en_text, config, "en"),
@@ -2690,15 +2857,15 @@ async def _step2_humanize(text: str) -> str:
             )
 
             # en → zh（用小米翻译）
-            r2 = await client.chat.completions.create(
+            final = call_llm_with_backoff(
+                client,
                 model=model,
                 messages=[
                     {"role": "system", "content": "你是专业翻译，将英文原文翻译为流畅自然的中文，只输出译文，不加解释。"},
                     {"role": "user",   "content": result_dict["result"]},
                 ],
                 temperature=0.3, max_tokens=4096,
-            )
-            final = r2.choices[0].message.content.strip()
+            ).strip()
         else:
             result_dict = await asyncio.wait_for(
                 asyncio.to_thread(run_standard_pipeline, text, config, "en"),
@@ -2797,7 +2964,69 @@ def retry_failed_notifications_job() -> None:
 
 
 def configure_scheduler() -> None:
-    _apply_scheduler_config(_load_scheduler_config())
+    cfg = _load_scheduler_config()
+    
+    try:
+        scheduler.remove_job('main_workflow', jobstore='default')
+    except Exception:
+        pass
+
+    for job in scheduler.get_jobs():
+        if job.id.startswith("news_bot_abs_"):
+            try:
+                scheduler.remove_job(job.id)
+            except Exception:
+                pass
+
+    if not cfg.get("enabled", False):
+        logging.info("调度器已禁用 (enabled=False)，只移除旧 job")
+    else:
+        mode = cfg.get("mode", "absolute")
+        if mode == "relative":
+            interval_sec = cfg.get("interval_seconds", 7200)
+            try:
+                scheduler.add_job(
+                    _scheduled_job_worker,
+                    "interval",
+                    seconds=interval_sec,
+                    id="main_workflow",
+                    name="Main Workflow Relative Schedule",
+                    replace_existing=True,
+                )
+                logging.info(f"已注册相对调度任务 main_workflow (间隔 {interval_sec} 秒)")
+            except Exception as e:
+                logging.error(f"注册相对调度任务失败: {e}")
+        else:
+            times = cfg.get("absolute_times") or cfg.get("times") or ["08:00", "20:00"]
+            hours = []
+            minutes = []
+            for t in times:
+                try:
+                    parts = str(t).strip().split(":")
+                    if len(parts) == 2:
+                        hours.append(str(int(parts[0])))
+                        minutes.append(str(int(parts[1])))
+                except Exception:
+                    pass
+            if not hours:
+                hours = ["8", "20"]
+                minutes = ["0"]
+
+            hour_str = ",".join(sorted(list(set(hours)), key=lambda x: int(x)))
+            min_str = ",".join(sorted(list(set(minutes)), key=lambda x: int(x)))
+
+            try:
+                scheduler.add_job(
+                    _scheduled_job_worker,
+                    CronTrigger(hour=hour_str, minute=min_str, timezone="Asia/Shanghai"),
+                    id="main_workflow",
+                    name=f"Main Workflow Absolute Schedule ({hour_str}:{min_str})",
+                    replace_existing=True,
+                )
+                logging.info(f"已注册绝对调度任务 main_workflow (hour={hour_str}, minute={min_str})")
+            except Exception as e:
+                logging.error(f"注册绝对调度任务失败: {e}")
+
     try:
         scheduler.add_job(
             retry_failed_notifications_job,

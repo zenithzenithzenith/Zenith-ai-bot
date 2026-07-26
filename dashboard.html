@@ -2971,6 +2971,23 @@
       color: var(--text-primary) !important;
       font-family: 'JetBrains Mono', monospace !important;
     }
+    /* Token统计面板 - 汇总卡片hover效果 */
+    .ts-summary-card {
+      transition: transform 600ms ease, box-shadow 600ms ease;
+      cursor: default;
+    }
+    .ts-summary-card:hover {
+      transform: scale(1.03);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+    }
+    /* Token统计面板 - 表格行hover效果 */
+    .ts-detail-table tbody tr {
+      transition: transform 450ms ease, background-color 450ms ease;
+    }
+    .ts-detail-table tbody tr:hover {
+      transform: scale(1.01);
+      background-color: rgba(255,255,255,0.03);
+    }
 
 
    </style>
@@ -3058,6 +3075,10 @@
         <a href="#" onclick="switchPanel('logs')" id="nav-logs" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
           <i data-lucide="terminal" class="w-[18px] h-[18px]"></i>
           <span class="nav-item-label">日志查看</span>
+        </a>
+        <a href="#" onclick="switchPanel('tokenStats')" id="nav-tokenStats" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
+          <i data-lucide="bar-chart-3" class="w-[18px] h-[18px]"></i>
+          <span class="nav-item-label">Token统计</span>
         </a>
       </nav>
     </div>
@@ -3153,7 +3174,7 @@
           </div>
 
           <!-- 卡片 2：已推送文章（白底 + 渐变 Sparkline） -->
-          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 cursor-default flex flex-col justify-between">
+          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 cursor-default flex flex-col justify-between" id="ov-card-pushed">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 <div class="ov-icon-base ov-icon-blue">
@@ -3171,13 +3192,13 @@
             <div class="mt-4 flex items-baseline justify-between">
               <div>
                 <h3 id="overview-pushed-count" class="text-3xl lg:text-4xl font-extrabold text-slate-800 font-sans tracking-tight">0</h3>
-                <span class="text-xs text-slate-400 font-medium mt-1 block">篇 · 本次推送</span>
+                <span class="text-xs text-slate-400 font-medium mt-1 block">篇 · 累计推送</span>
               </div>
             </div>
           </div>
 
           <!-- 卡片 3：Token 使用（白底 + 渐变 Sparkline） -->
-          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 cursor-default flex flex-col justify-between">
+          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 cursor-default flex flex-col justify-between" id="ov-card-tokens">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 <div class="ov-icon-base ov-icon-violet">
@@ -3202,7 +3223,7 @@
           </div>
 
           <!-- 卡片 4：调度状态 / 下次运行 -->
-          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 cursor-default flex flex-col justify-between">
+          <div class="ov-card m3-card-glow bg-white rounded-3xl p-6 border border-blue-500/10 cursor-default flex flex-col justify-between" id="ov-card-cron">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 <div class="ov-icon-base ov-icon-blue">
@@ -4190,6 +4211,53 @@
         </div>
       </section>
 
+      <!-- ==================== PANEL: TOKEN STATS ==================== -->
+      <section id="panel-tokenStats" class="space-y-6 hidden pb-12">
+        <!-- Title Bar -->
+        <div class="flex items-center justify-between border-b border-default pb-3">
+          <div>
+            <h2 class="text-base font-semibold" style="color: var(--text-primary)">📊 Token 消耗统计</h2>
+            <p class="text-xs text-slate-400">查看每次运行的 Token 消耗明细</p>
+          </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="ts-summary-card bg-surface border border-default rounded-lg p-5 flex flex-col items-center">
+            <span class="text-xs text-slate-400 font-medium mb-1">总运行次数</span>
+            <span id="ts-total-runs" class="text-2xl font-bold text-slate-200">0</span>
+          </div>
+          <div class="ts-summary-card bg-surface border border-default rounded-lg p-5 flex flex-col items-center">
+            <span class="text-xs text-slate-400 font-medium mb-1">总 Token 消耗</span>
+            <span id="ts-total-tokens" class="text-2xl font-bold text-blue-400">0</span>
+          </div>
+          <div class="ts-summary-card bg-surface border border-default rounded-lg p-5 flex flex-col items-center">
+            <span class="text-xs text-slate-400 font-medium mb-1">平均每次消耗</span>
+            <span id="ts-avg-tokens" class="text-2xl font-bold text-violet-400">0</span>
+          </div>
+        </div>
+
+        <!-- Detail Table -->
+        <div class="bg-surface border border-default rounded-lg overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs ts-detail-table">
+              <thead>
+                <tr class="border-b border-default bg-overlay/40">
+                  <th class="px-4 py-3 text-left text-slate-400 font-semibold">运行时间</th>
+                  <th class="px-4 py-3 text-left text-slate-400 font-semibold">模型</th>
+                  <th class="px-4 py-3 text-right text-slate-400 font-semibold">Stage1 Tokens</th>
+                  <th class="px-4 py-3 text-right text-slate-400 font-semibold">Stage2 Tokens</th>
+                  <th class="px-4 py-3 text-right text-slate-400 font-semibold">合计</th>
+                </tr>
+              </thead>
+              <tbody id="ts-table-body">
+                <tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
     </div>
   </main>
 
@@ -4432,6 +4500,8 @@
         fetchTweetDedupList();
       } else if (panelId === 'settings') {
         fetchNotificationConfig();
+      } else if (panelId === 'tokenStats') {
+        loadTokenStats();
       }
 
       if (panelId !== 'logs') {
@@ -4792,7 +4862,8 @@
 
           const pushedCountEl = document.getElementById('overview-pushed-count');
           const oldPushed = parseInt(pushedCountEl.textContent) || 0;
-          const newPushed = lastRun.articles_pushed || 0;
+          // 优先使用 cumulative_pushed（累计推送总数），回退到 lastRun 的当次值
+          const newPushed = data.cumulative_pushed ?? data.total_pushed ?? lastRun.articles_pushed ?? 0;
           animateValue(pushedCountEl, oldPushed, newPushed, 500);
 
           const s1 = lastRun.token_usage?.stage1?.total_tokens || 0;
@@ -4809,21 +4880,32 @@
         }
 
         // Live countdown sync
-        if (data.next_run_time) {
-          nextRunTimestamp = new Date(data.next_run_time).getTime() / 1000;
+        const schedulerEnabled = data.scheduler_enabled ?? false;
+        const nextRun = data.scheduler_next_run || data.next_run_time;
+        if (schedulerEnabled && nextRun) {
+          nextRunTimestamp = new Date(nextRun).getTime() / 1000;
           startNextRunCountdown();
         } else {
           nextRunTimestamp = 0;
         }
 
-        if (data.next_run_time) {
-          document.getElementById('overview-next-run').textContent = formatDateTime(data.next_run_time);
-        } else {
-          document.getElementById('overview-next-run').textContent = '已停止';
-        }
+        const overviewNextRunEl = document.getElementById('overview-next-run');
+        const overviewCronEl = document.getElementById('overview-cron-text');
 
-        const cronStr = data.next_run_time ? '0 8,20 * * *' : '--';
-        document.getElementById('overview-cron-text').textContent = `Cron: ${cronStr}`;
+        if (!schedulerEnabled) {
+          if (overviewNextRunEl) overviewNextRunEl.textContent = '未启用自动调度';
+          if (overviewCronEl) overviewCronEl.textContent = '自动调度已关闭';
+        } else if (nextRun) {
+          const d = new Date(nextRun);
+          const pad = n => String(n).padStart(2, '0');
+          if (overviewNextRunEl) overviewNextRunEl.textContent =
+            `${d.getHours()}时${pad(d.getMinutes())}分`;
+          if (overviewCronEl) overviewCronEl.textContent =
+            `时刻: ${pad(d.getHours())}:${pad(d.getMinutes())} (${d.getMonth()+1}-${d.getDate()})`;
+        } else {
+          if (overviewNextRunEl) overviewNextRunEl.textContent = '调度已启用，等待触发';
+          if (overviewCronEl) overviewCronEl.textContent = '等待首次触发';
+        }
 
         fetchRecentBriefs();
 
@@ -4919,6 +5001,38 @@
 
       } catch (err) {
         console.error(err);
+      }
+    }
+
+    // ── Token 统计面板数据加载 ──
+    async function loadTokenStats() {
+      try {
+        const response = await fetch(`${API_BASE}/history?limit=50`);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        const runs = Array.isArray(data) ? data : (data.runs || []);
+        let totalTokens = 0, totalRuns = runs.length;
+        const rows = runs.map(r => {
+          const s1 = r.token_usage?.stage1?.total_tokens ?? 0;
+          const s2 = r.token_usage?.stage2?.total_tokens ?? 0;
+          const sum = s1 + s2;
+          totalTokens += sum;
+          return `<tr class="border-b border-default/40">
+            <td class="px-4 py-2.5 font-mono text-slate-400">${escapeHTML(formatDateTime(r.run_id || r.started_at || '-'))}</td>
+            <td class="px-4 py-2.5 text-slate-300">${escapeHTML(r.model || r.llm_model || '-')}</td>
+            <td class="px-4 py-2.5 text-right text-slate-400">${s1.toLocaleString()}</td>
+            <td class="px-4 py-2.5 text-right text-slate-400">${s2.toLocaleString()}</td>
+            <td class="px-4 py-2.5 text-right font-semibold text-slate-200">${sum.toLocaleString()}</td>
+          </tr>`;
+        }).join('');
+        document.getElementById('ts-total-runs').textContent = totalRuns;
+        document.getElementById('ts-total-tokens').textContent = totalTokens.toLocaleString();
+        document.getElementById('ts-avg-tokens').textContent =
+          totalRuns ? Math.round(totalTokens / totalRuns).toLocaleString() : '0';
+        document.getElementById('ts-table-body').innerHTML = rows || '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">暂无运行记录</td></tr>';
+      } catch (err) {
+        console.error('Failed to load token stats:', err);
+        document.getElementById('ts-table-body').innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-red-400">加载失败，请重试</td></tr>';
       }
     }
 
@@ -7296,6 +7410,33 @@
 
       // 为全局通用卡片和按钮添加 M3 交互增强
       enhanceM3Interactions();
+
+      // ── 概览卡片双击跳转绑定 ──
+      // 已推送文章 → 历史记录
+      const ovCardPushed = document.getElementById('ov-card-pushed');
+      if (ovCardPushed) {
+        ovCardPushed.addEventListener('dblclick', () => switchPanel('history'));
+      }
+      // Token 使用 → Token 统计面板
+      const ovCardTokens = document.getElementById('ov-card-tokens');
+      if (ovCardTokens) {
+        ovCardTokens.addEventListener('dblclick', () => switchPanel('tokenStats'));
+      }
+      // 调度状态 → 系统设置调度区
+      const ovCardCron = document.getElementById('ov-card-cron');
+      if (ovCardCron) {
+        ovCardCron.addEventListener('dblclick', () => {
+          switchPanel('settings');
+          setTimeout(() => {
+            const schedulerSection = document.getElementById('settings-scheduler-badge')
+              ?.closest('.bg-surface') ||
+              document.querySelector('[id*="scheduler"]')?.closest('.bg-surface');
+            if (schedulerSection) {
+              schedulerSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }, 150);
+        });
+      }
 
       // 窗口 resize 时重新定位滑动指示器
       window.addEventListener('resize', () => initNavSlider());

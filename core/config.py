@@ -51,6 +51,7 @@ class AppSettings(BaseSettings):
     custom_t2_rule: str = Field(default="")
     custom_s1_prompt: str = Field(default="")
     custom_s2_prompt: str = Field(default="")
+    filter_preferences: str = Field(default="", validation_alias=AliasChoices("filter_preferences", "FILTER_PREFERENCES"))
 
     # UPGRADE-04: 语义去重（基于标题向量相似度，避免同事件多次推送）
     # 阈值说明：bge-small-zh-v1.5 实测同事件标题相似度约 0.85-0.90，无关事件约 0.50-0.60。
@@ -100,20 +101,20 @@ class AppSettings(BaseSettings):
     ])
     
     feeds: list[dict] = Field(default=[
-        {"name": "OpenAI Official Blog", "type": "rss", "url": "https://openai.com/news/rss.xml"},
-        {"name": "Anthropic News", "type": "rsshub", "route": "/anthropic/news"},
-        {"name": "Anthropic Engineering", "type": "rsshub", "route": "/anthropic/engineering"},
-        {"name": "Google AI Blog", "type": "rss", "url": "https://blog.google/technology/ai/rss/"},
-        {"name": "Google DeepMind Blog", "type": "rsshub", "route": "/deepmind/blog"},
-        {"name": "Ollama Releases", "type": "atom", "url": "https://github.com/ollama/ollama/releases.atom"},
-        {"name": "llama.cpp Releases", "type": "atom", "url": "https://github.com/ggerganov/llama.cpp/releases.atom"},
-        {"name": "Hugging Face Blog", "type": "rss", "url": "https://huggingface.co/blog/feed.xml"},
-        {"name": "Hugging Face Daily Papers", "type": "rsshub", "route": "/huggingface/daily-papers"},
-        {"name": "Microsoft Azure AI Blog", "type": "rss", "url": "https://azure.microsoft.com/en-us/blog/feed/"},
-        {"name": "Meta AI Blog", "type": "rsshub", "route": "/meta/research/blog"},
-        {"name": "Mistral AI Blog", "type": "rsshub", "route": "/mistral/news"},
-        {"name": "NVIDIA AI Blog", "type": "rss", "url": "https://blogs.nvidia.com/feed/"},
-        {"name": "AWS Machine Learning Blog", "type": "rss", "url": "https://aws.amazon.com/blogs/machine-learning/feed/"}
+        {"name": "OpenAI Official Blog", "type": "rss", "url": "https://openai.com/news/rss.xml", "enabled": False},
+        {"name": "Anthropic News", "type": "rsshub", "route": "/anthropic/news", "enabled": False},
+        {"name": "Anthropic Engineering", "type": "rsshub", "route": "/anthropic/engineering", "enabled": False},
+        {"name": "Google AI Blog", "type": "rss", "url": "https://blog.google/technology/ai/rss/", "enabled": False},
+        {"name": "Google DeepMind Blog", "type": "rsshub", "route": "/deepmind/blog", "enabled": False},
+        {"name": "Ollama Releases", "type": "atom", "url": "https://github.com/ollama/ollama/releases.atom", "enabled": False},
+        {"name": "llama.cpp Releases", "type": "atom", "url": "https://github.com/ggerganov/llama.cpp/releases.atom", "enabled": False},
+        {"name": "Hugging Face Blog", "type": "rss", "url": "https://huggingface.co/blog/feed.xml", "enabled": False},
+        {"name": "Hugging Face Daily Papers", "type": "rsshub", "route": "/huggingface/daily-papers", "enabled": False},
+        {"name": "Microsoft Azure AI Blog", "type": "rss", "url": "https://azure.microsoft.com/en-us/blog/feed/", "enabled": False},
+        {"name": "Meta AI Blog", "type": "rsshub", "route": "/meta/research/blog", "enabled": False},
+        {"name": "Mistral AI Blog", "type": "rsshub", "route": "/mistral/news", "enabled": False},
+        {"name": "NVIDIA AI Blog", "type": "rss", "url": "https://blogs.nvidia.com/feed/", "enabled": False},
+        {"name": "AWS Machine Learning Blog", "type": "rss", "url": "https://aws.amazon.com/blogs/machine-learning/feed/", "enabled": False}
     ])
 
     @field_validator("max_article_age_hours")
@@ -126,23 +127,61 @@ class AppSettings(BaseSettings):
 
     def load_feeds(self) -> list:
         """从 feeds.json 加载信源配置，支持运行时热重载"""
-        # __file__ 位于 core/config.py，因此其父目录的父目录是项目根目录
-        feeds_file = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "feeds.json")
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        feeds_file = os.path.join(base_dir, "feeds.json")
         try:
             with open(feeds_file, 'r', encoding='utf-8') as f:
-                feeds = json.load(f)
-            # 只返回 enabled=true 的信源
-            active = [f for f in feeds if f.get('enabled', True)]
-            logging.info(f"已从 feeds.json 加载 {len(active)} 个激活信源（共 {len(feeds)} 个）")
+                all_feeds = json.load(f)
+            # 只返回 enabled=True 的信源（严格判断，默认 False）
+            active = [fd for fd in all_feeds if fd.get("enabled") is True]
+            logging.info(f"已从 feeds.json 加载 {len(active)} 个激活信源（共 {len(all_feeds)} 个）")
             return active
         except FileNotFoundError:
             logging.warning("feeds.json 不存在，将使用内置默认 FEEDS 列表")
-            return self.feeds  # 降级回硬编码列表
+            return [fd for fd in self.feeds if fd.get("enabled") is True]
         except Exception as e:
             logging.error(f"加载 feeds.json 失败: {e}，降级使用内置列表")
-            return self.feeds
+            return [fd for fd in self.feeds if fd.get("enabled") is True]
 
 from pydantic import ValidationError
+
+import re
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def load_filter_preferences_from_file() -> str:
+    cfg_path = os.path.join(BASE_DIR, "filter_config.json")
+    if not os.path.exists(cfg_path):
+        return ""
+    try:
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        # 支持多种字段名称：字符串或列表均兼容
+        prefs = data.get("filter_preferences") or data.get("preferences") or ""
+        if isinstance(prefs, list):
+            return "\n".join(str(p).strip() for p in prefs if str(p).strip())
+        return str(prefs).strip()
+    except Exception as e:
+        logging.warning(f"加载 filter_config.json 失败: {e}")
+        return ""
+
+
+def safe_parse_json(text: str) -> dict:
+    text = text.strip()
+    # 剥离 Markdown 代码块包裹
+    match = re.search(r"```(?:json)?\s*([\s\S]+?)\s*```", text)
+    if match:
+        text = match.group(1).strip()
+    # 提取第一个 {...} 块
+    brace_match = re.search(r"\{[\s\S]+\}", text)
+    if brace_match:
+        text = brace_match.group(0)
+    try:
+        return json.loads(text)
+    except Exception:
+        return {"keep": False, "reason": f"LLM返回格式无效: {text[:100]}", "score": 0}
+
 
 # 全局单例 + 信号重载
 _settings: AppSettings = None
@@ -166,6 +205,9 @@ def get_settings() -> AppSettings:
                     "或手动复制 .env.example 为 .env 并填写配置。"
                 ) from e
             raise e
+    file_prefs = load_filter_preferences_from_file()
+    if file_prefs:
+        _settings.filter_preferences = file_prefs
     return _settings
 
 def reload_settings():
@@ -185,6 +227,9 @@ def reload_settings():
                 "或手动复制 .env.example 为 .env 并填写配置。"
             ) from e
         raise e
+    file_prefs = load_filter_preferences_from_file()
+    if file_prefs:
+        _settings.filter_preferences = file_prefs
     logging.info("配置已热重载")
 
 

@@ -14,6 +14,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     Integer,
+    JSON,
     LargeBinary,
     String,
     Text,
@@ -85,6 +86,12 @@ class Article(Base):
         nullable=False,
         default="",
         comment="来源信源名称",
+    )
+    status = Column(
+        String(32),
+        nullable=True,
+        default="OK",
+        comment="文章处理状态 OK/SKIP/FAILED",
     )
     pushed_at = Column(
         DateTime(timezone=True),
@@ -194,6 +201,24 @@ class RunRecord(Base):
         nullable=True,
         comment="完整 result dict 的 JSON 序列化（token_usage、articles 等）",
     )
+    llm_model = Column(
+        String(128),
+        default="",
+        nullable=True,
+        comment="本次运行使用的 LLM 模型",
+    )
+    total_tokens = Column(
+        Integer,
+        default=0,
+        nullable=True,
+        comment="本次运行总 token 数",
+    )
+    token_usage = Column(
+        JSON,
+        default=None,
+        nullable=True,
+        comment="分阶段 token 用量 JSON {stage1: {...}, stage2: {...}}",
+    )
 
     # 索引：按开始时间降序查询
     __table_args__ = (
@@ -215,6 +240,12 @@ class RunRecord(Base):
             "articles_pushed": self.articles_pushed,
             "articles_skipped": self.articles_skipped,
             "error_message": self.error_message or "",
+            "llm_model": self.llm_model or "default",
+            "total_tokens": self.total_tokens or 0,
+            "token_usage": self.token_usage or {
+                "stage1": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+                "stage2": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+            },
         }
         # 将 extra_json 中的字段展开到顶层，兼容旧 /history 返回格式
         if self.extra_json:

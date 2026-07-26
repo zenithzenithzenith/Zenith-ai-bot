@@ -29,6 +29,8 @@ def log_before_sleep(retry_state):
 )
 def _completion_with_retry(model: str, messages: list, temperature: float, **kwargs) -> tuple:
     """带 Tenacity 重试的 LiteLLM 接口调用封装"""
+    from core.llm_client import _acquire_llm_token
+    _acquire_llm_token()  # ← 滑动窗口限速，防止触及 RPM 上限
     response = completion(
         model=model,
         messages=messages,

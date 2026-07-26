@@ -63,6 +63,7 @@ def init_db():
     from db.models import Base  # 延迟导入，避免循环依赖
     Base.metadata.create_all(bind=engine)
     _ensure_article_columns()  # UPGRADE-04: 给已存在的 articles 表补齐 embedding 列
+    _ensure_run_record_columns()  # 给已存在的 run_records 表补齐 token 相关列
     logging.info(f"数据库初始化完成 — {DATABASE_URL}")
 
 
@@ -90,6 +91,35 @@ def _ensure_article_columns():
                 logging.info("数据库迁移：articles.embedding_model 列已添加")
     except Exception as e:
         logging.warning(f"articles 表 embedding 列迁移检查失败（可忽略，语义去重将降级）: {e}")
+
+
+def _ensure_run_record_columns():
+    """为已存在的 run_records 表幂等补齐 llm_model / total_tokens / token_usage 列。
+
+    SQLAlchemy create_all 只创建缺失的表，不会给已存在的表添加新列。
+    本函数通过 inspector 检查并 ALTER TABLE ADD COLUMN。
+    仅 SQLite 适配（项目默认）；其他后端请通过 alembic 迁移。
+    """
+    if not DATABASE_URL.startswith("sqlite"):
+        return
+    try:
+        from sqlalchemy import inspect, text
+        insp = inspect(engine)
+        if "run_records" not in insp.get_table_names():
+            return
+        existing = {c["name"] for c in insp.get_columns("run_records")}
+        with engine.begin() as conn:
+            if "llm_model" not in existing:
+                conn.execute(text("ALTER TABLE run_records ADD COLUMN llm_model VARCHAR(128) DEFAULT ''"))
+                logging.info("数据库迁移：run_records.llm_model 列已添加")
+            if "total_tokens" not in existing:
+                conn.execute(text("ALTER TABLE run_records ADD COLUMN total_tokens INTEGER DEFAULT 0"))
+                logging.info("数据库迁移：run_records.total_tokens 列已添加")
+            if "token_usage" not in existing:
+                conn.execute(text("ALTER TABLE run_records ADD COLUMN token_usage JSON"))
+                logging.info("数据库迁移：run_records.token_usage 列已添加")
+    except Exception as e:
+        logging.warning(f"run_records 表 token 列迁移检查失败: {e}")
 
 
 @contextmanager
