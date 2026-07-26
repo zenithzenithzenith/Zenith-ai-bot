@@ -490,42 +490,66 @@
     #overview-pushed-count { color: #1B6FFF !important; font-size: 2rem !important; font-weight: 800 !important; }
     #overview-status-text  { color: #1B6FFF !important; font-weight: 700 !important; }
 
-    /* 日志"跳到最新"按钮强制白色底+hover白色 */
-    #btn-scroll-bottom { background: #FFFFFF !important; color: #334155 !important; border-color: rgba(203,213,225,0.8) !important; }
-    #btn-scroll-bottom:hover { background: #F1F5F9 !important; color: #0F172A !important; border-color: #94A3B8 !important; box-shadow: 0 10px 25px rgba(0,0,0,0.12) !important; }
-
-    /* ── 全局按钮hover修正：原色加深，默认hover加深蓝 ── */
+    /* ── 全局按钮hover修正：用双ID选择器提特异性，胜过 #panel-xxx button:hover ── */
     /* 历史记录"去重库" */
-    #btn-goto-dedup { background: rgba(27,111,255,0.06) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
-    #btn-goto-dedup:hover { background: rgba(27,111,255,0.14) !important; color: #1A5FD6 !important; border-color: rgba(27,111,255,0.35) !important; }
+    #panel-history #btn-goto-dedup { background: rgba(27,111,255,0.06) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
+    #panel-history #btn-goto-dedup:hover { background: rgba(27,111,255,0.14) !important; color: #1A5FD6 !important; border-color: rgba(27,111,255,0.35) !important; }
 
     /* 信源管理"添加信源" */
-    #btn-toggle-add-feed { background: #1B6FFF !important; }
-    #btn-toggle-add-feed:hover { background: #1556D6 !important; }
+    #panel-feeds #btn-toggle-add-feed { background: #1B6FFF !important; color: #FFF !important; }
+    #panel-feeds #btn-toggle-add-feed:hover { background: #1556D6 !important; color: #FFF !important; }
 
     /* 筛选偏好"保存配置" */
-    #btn-save-filter { background: #059669 !important; }
-    #btn-save-filter:hover { background: #047857 !important; }
+    #panel-filter #btn-save-filter { background: #059669 !important; color: #FFF !important; }
+    #panel-filter #btn-save-filter:hover { background: #047857 !important; color: #FFF !important; }
 
     /* 筛选偏好"以当前偏好试运行预览" */
-    #btn-dry-run { background: #1B6FFF !important; }
-    #btn-dry-run:hover { background: #1556D6 !important; }
+    #panel-filter #btn-dry-run { background: #1B6FFF !important; color: #FFF !important; }
+    #panel-filter #btn-dry-run:hover { background: #1556D6 !important; color: #FFF !important; }
 
     /* 报告预览"刷新最新推送" */
-    #btn-refresh-preview { background: rgba(27,111,255,0.08) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
-    #btn-refresh-preview:hover { background: #1B6FFF !important; color: #FFFFFF !important; border-color: #1B6FFF !important; }
+    #panel-preview #btn-refresh-preview { background: rgba(27,111,255,0.08) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
+    #panel-preview #btn-refresh-preview:hover { background: #1B6FFF !important; color: #FFFFFF !important; border-color: #1B6FFF !important; }
 
     /* 报告预览"复制原始内容" */
-    #preview-copy-btn { background: rgba(27,111,255,0.06) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
-    #preview-copy-btn:hover { background: rgba(27,111,255,0.14) !important; color: #1556D6 !important; border-color: rgba(27,111,255,0.35) !important; }
+    #panel-preview #preview-copy-btn { background: rgba(27,111,255,0.06) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
+    #panel-preview #preview-copy-btn:hover { background: rgba(27,111,255,0.14) !important; color: #1556D6 !important; border-color: rgba(27,111,255,0.35) !important; }
 
     /* 写推文"选择Skill" */
-    #btn-select-skill { background: rgba(27,111,255,0.06) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
-    #btn-select-skill:hover { background: rgba(27,111,255,0.14) !important; color: #1556D6 !important; border-color: rgba(27,111,255,0.35) !important; }
+    #panel-tweet #btn-select-skill { background: rgba(27,111,255,0.06) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; }
+    #panel-tweet #btn-select-skill:hover { background: rgba(27,111,255,0.14) !important; color: #1556D6 !important; border-color: rgba(27,111,255,0.35) !important; }
 
     /* AIGC去重"复制结果" */
-    #dedup-copy-btn { background: rgba(27,111,255,0.08) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; cursor: pointer !important; }
-    #dedup-copy-btn:hover { background: #1B6FFF !important; color: #FFFFFF !important; border-color: #1B6FFF !important; }
+    #panel-aigcDedup #dedup-copy-btn { background: rgba(27,111,255,0.08) !important; color: #1B6FFF !important; border-color: rgba(27,111,255,0.18) !important; cursor: pointer !important; }
+    #panel-aigcDedup #dedup-copy-btn:hover { background: #1B6FFF !important; color: #FFFFFF !important; border-color: #1B6FFF !important; }
+
+    /* AIGC去重"开始去重处理" */
+    #panel-aigcDedup #dedup-run-btn { background: #1B6FFF !important; color: #FFF !important; }
+    #panel-aigcDedup #dedup-run-btn:hover { background: #1556D6 !important; color: #FFF !important; }
+
+    /* 日志"跳到最新" */
+    #panel-logs #btn-scroll-bottom { background: #FFFFFF !important; color: #334155 !important; border-color: rgba(203,213,225,0.8) !important; }
+    #panel-logs #btn-scroll-bottom:hover { background: #F1F5F9 !important; color: #0F172A !important; border-color: #94A3B8 !important; box-shadow: 0 10px 25px rgba(0,0,0,0.12) !important; }
+
+    /* 系统设置"保存Token" */
+    #panel-settings #btn-save-token { background: #1B6FFF !important; color: #FFF !important; }
+    #panel-settings #btn-save-token:hover { background: #1556D6 !important; color: #FFF !important; }
+
+    /* 系统设置"保存WxPusher配置" */
+    #panel-settings #btn-save-wxpusher { background: #1B6FFF !important; color: #FFF !important; }
+    #panel-settings #btn-save-wxpusher:hover { background: #1556D6 !important; color: #FFF !important; }
+
+    /* 系统设置"保存API配置" */
+    #panel-settings #btn-save-api { background: #1B6FFF !important; color: #FFF !important; }
+    #panel-settings #btn-save-api:hover { background: #1556D6 !important; color: #FFF !important; }
+
+    /* 系统设置"保存调度配置" */
+    #panel-settings #btn-save-scheduler { background: #1B6FFF !important; color: #FFF !important; }
+    #panel-settings #btn-save-scheduler:hover { background: #1556D6 !important; color: #FFF !important; }
+
+    /* 系统设置"保存Webhook配置" */
+    #panel-settings #btn-save-webhook { background: #1B6FFF !important; color: #FFF !important; }
+    #panel-settings #btn-save-webhook:hover { background: #1556D6 !important; color: #FFF !important; }
 
 
     /* ── panel-overview Material You 升级 ── */
@@ -1207,7 +1231,7 @@
       transform: scale(1.03);
     }
 
-    /* ── 7. Toggle 开关升级（加粗滑块 + 弹性 + 点击缩放） ── */
+    /* ── 7. Toggle 开关升级（加粗滑块 + 弹性 + 点击缩放 + 滑块弹跳） ── */
     .toggle {
       border-radius: 999px !important;
       height: 24px !important;
@@ -1218,7 +1242,7 @@
                   transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
     .toggle:active {
-      transform: scale(0.90) !important;
+      transform: scale(0.88) !important;
     }
     .toggle::after {
       width: 18px !important;
@@ -1226,15 +1250,37 @@
       top: 2px !important;
       left: 3px !important;
       border-radius: 50% !important;
-      transition: transform 350ms cubic-bezier(0.34, 1.56, 0.64, 1),
-                  width 200ms var(--m3-ease-standard),
-                  height 200ms var(--m3-ease-standard),
+      transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                  width 250ms var(--m3-ease-standard),
+                  height 250ms var(--m3-ease-standard),
                   box-shadow 300ms var(--m3-ease-standard);
       box-shadow: 0 1px 4px rgba(0,0,0,0.2);
     }
     .toggle.on::after {
       transform: translateX(20px) !important;
       box-shadow: 0 2px 8px rgba(27,111,255,0.35) !important;
+    }
+    /* 切换时滑块弹跳动画（关闭态：无translateX） */
+    .toggle.toggle-bouncing::after {
+      animation: toggle-knob-bounce-off 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      transition: none !important;
+    }
+    @keyframes toggle-knob-bounce-off {
+      0%   { transform: scale(1); }
+      30%  { transform: scale(1.25); }
+      60%  { transform: scale(0.9); }
+      100% { transform: scale(1); }
+    }
+    /* 切换时滑块弹跳动画（打开态：保留translateX） */
+    .toggle.on.toggle-bouncing::after {
+      animation: toggle-knob-bounce-on 450ms cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+      transition: none !important;
+    }
+    @keyframes toggle-knob-bounce-on {
+      0%   { transform: translateX(20px) scale(1); }
+      30%  { transform: translateX(20px) scale(1.25); }
+      60%  { transform: translateX(20px) scale(0.9); }
+      100% { transform: translateX(20px) scale(1); }
     }
     .toggle.on {
       box-shadow: 0 0 14px rgba(27,111,255,0.35) !important;
@@ -3511,7 +3557,7 @@
               <div
                 id="filter-form-allow-no-time-toggle"
                 class="toggle shrink-0"
-                onclick="this.classList.toggle('on'); document.getElementById('filter-form-allow-no-time-label').textContent = this.classList.contains('on') ? '开启' : '关闭';"
+                onclick="this.classList.toggle('on'); this.classList.add('toggle-bouncing'); setTimeout(() => this.classList.remove('toggle-bouncing'), 450); document.getElementById('filter-form-allow-no-time-label').textContent = this.classList.contains('on') ? '开启' : '关闭';"
               ></div>
               <span id="filter-form-allow-no-time-label" class="text-xs text-slate-500">关闭</span>
             </div>
@@ -3558,7 +3604,7 @@
             <p class="text-[10px] text-slate-500">如果后端 .env 中配置了 AGENT_API_TOKEN，在此填入后才能进行写入操作。</p>
           </div>
           <div class="flex justify-end pt-2">
-            <button onclick="saveAgentToken()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold btn-press transition-all">
+            <button id="btn-save-token" onclick="saveAgentToken()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold btn-press transition-all">
               保存 Token
             </button>
           </div>
@@ -3603,7 +3649,7 @@
           </div>
 
           <div class="flex justify-end pt-2">
-            <button onclick="saveWxPusherConfig()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold btn-press transition-all">
+            <button id="btn-save-wxpusher" onclick="saveWxPusherConfig()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold btn-press transition-all">
               保存 WxPusher 配置
             </button>
           </div>
@@ -3658,7 +3704,7 @@
           </div>
 
           <div class="flex justify-end pt-2">
-            <button onclick="saveApiConfig()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold btn-press transition-all">
+            <button id="btn-save-api" onclick="saveApiConfig()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold btn-press transition-all">
               保存 API 配置
             </button>
           </div>
@@ -3712,7 +3758,7 @@
           </div>
 
           <div class="flex justify-end pt-2">
-            <button onclick="saveSchedulerConfig()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold active:scale-95 transition-all btn-press">
+            <button id="btn-save-scheduler" onclick="saveSchedulerConfig()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold active:scale-95 transition-all btn-press">
               保存调度配置
             </button>
           </div>
@@ -3725,7 +3771,7 @@
               <i data-lucide="link" class="w-4 h-4 text-purple-400"></i>
               <h3 class="text-sm font-semibold text-slate-200">🔗 外部 Webhook（可选）</h3>
             </div>
-            <span id="settings-webhook-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-500">未启用</span>
+            <span id="settings-webhook-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">未启用</span>
           </div>
 
           <div class="space-y-4">
@@ -3759,7 +3805,7 @@
           </div>
 
           <div class="flex justify-end pt-2">
-            <button onclick="saveWebhookConfig()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold btn-press transition-all">
+            <button id="btn-save-webhook" onclick="saveWebhookConfig()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold btn-press transition-all">
               保存 Webhook 配置
             </button>
           </div>
@@ -5243,14 +5289,19 @@
         );
         if (!response.ok) throw new Error('HTTP ' + response.status);
 
-        // 立即更新 toggle UI，不等 fetchFeeds() 刷新
+        // 立即更新 toggle UI，触发弹跳动画
         if (newState) {
           toggleDiv.classList.add('on');
         } else {
           toggleDiv.classList.remove('on');
         }
+        // 滑块弹跳反馈
+        toggleDiv.classList.add('toggle-bouncing');
+        setTimeout(() => toggleDiv.classList.remove('toggle-bouncing'), 450);
+
         showToast(`信源 [${feedName}] 已${newState ? '启用' : '停用'}`, 'success');
-        fetchFeeds();
+        // 延迟刷新列表，让切换动画播完
+        setTimeout(() => fetchFeeds(), 500);
       } catch (err) {
         showToast(`更新信源状态失败: ${err.message}`, 'error');
       }
@@ -5797,6 +5848,8 @@
         toggle.classList.remove('on');
         clearInterval(logAutoRefreshInterval);
       }
+      toggle.classList.add('toggle-bouncing');
+      setTimeout(() => toggle.classList.remove('toggle-bouncing'), 450);
     }
 
     function startLogsInterval() {
@@ -6150,7 +6203,7 @@
           webStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-[var(--accent-green)] border border-emerald-500/20';
           webStatus.textContent = '已启用';
         } else {
-          webStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-500';
+          webStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20';
           webStatus.textContent = '未启用';
         }
 
@@ -6262,6 +6315,8 @@
       } else {
         toggleEl.classList.remove('on');
       }
+      toggleEl.classList.add('toggle-bouncing');
+      setTimeout(() => toggleEl.classList.remove('toggle-bouncing'), 450);
     }
 
     async function saveSchedulerConfig() {
@@ -6315,6 +6370,8 @@
         wxStatusText.textContent = '已禁用';
         wxStatusText.className = 'text-xs text-slate-500';
       }
+      wxToggle.classList.add('toggle-bouncing');
+      setTimeout(() => wxToggle.classList.remove('toggle-bouncing'), 450);
     }
 
     function togglePasswordVisibility(inputId, btnEl) {
