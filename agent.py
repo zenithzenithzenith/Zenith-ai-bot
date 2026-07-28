@@ -1,3 +1,8 @@
+import os
+os.environ["OTEL_SDK_DISABLED"] = "true"
+os.environ["OTEL_PYTHON_DISABLED"] = "true"
+os.environ["OTEL_TRACES_EXPORTER"] = "none"
+
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 import asyncio
@@ -364,6 +369,8 @@ def update_filter_config(body: dict, operator: str = "admin"):
                     new_value=new
                 )
                 db.add(audit)
+
+    from core.config import reload_settings; reload_settings()
 
 
 def get_credentials_config():
@@ -1309,9 +1316,8 @@ async def get_status():
     total_tokens_all = 0
     try:
         with get_db() as db:
-            pushed_col = getattr(RunRecord, 'pushed_count', RunRecord.articles_pushed)
             id_col = getattr(RunRecord, 'id', RunRecord.run_id)
-            total_pushed = db.query(func.sum(pushed_col)).scalar() or 0
+            total_pushed = db.query(func.sum(RunRecord.articles_pushed)).scalar() or 0
             total_runs = db.query(func.count(id_col)).scalar() or 0
             total_tokens_all = int(db.query(func.sum(RunRecord.total_tokens)).scalar() or 0)
             history_count = total_runs
@@ -1510,20 +1516,38 @@ async def list_feeds():
 async def add_feed(request: Request, _=Depends(verify_agent_token)):
     body = await request.json()
     feeds = _load_all_feeds_raw()
+
+    VALID_TYPES = {"rss", "atom", "rsshub", "tsshub"}
+    feed_type = body.get("type", "rss")
+    if feed_type not in VALID_TYPES:
+        raise HTTPException(status_code=400, detail=f"不支持的信源类型 '{feed_type}'，支持的类型：{VALID_TYPES}")
+
+    # tsshub/rsshub 类型必须提供 route 字段
+    if feed_type in ("rsshub", "tsshub") and not body.get("route", "").strip():
+        raise HTTPException(status_code=400, detail="rsshub/tsshub 类型信源必须填写 route 字段（如 /anthropic/news）")
+
     url = body.get("url", "").strip()
-    if not url:
+    route = body.get("route", "").strip()
+
+    if feed_type in ("rss", "atom") and not url:
         raise HTTPException(status_code=400, detail="url 不能为空")
-    if any(f.get("url") == url for f in feeds):
+
+    if url and any(f.get("url") == url for f in feeds):
         raise HTTPException(status_code=409, detail="该 URL 已存在")
+    if route and any(f.get("route") == route for f in feeds):
+        raise HTTPException(status_code=409, detail="该 Route 已存在")
+
     new_feed = {
-        "name": body.get("name", url),
+        "name": body.get("name", url or route),
         "url": url,
-        "type": body.get("type", "rss"),
+        "route": route,
+        "type": feed_type,
         "enabled": body.get("enabled", True),
         "description": body.get("description", ""),
     }
     feeds.append(new_feed)
     _save_feeds_atomic(feeds)
+    from core.config import reload_settings; reload_settings()
     return {"status": "ok", "feed": new_feed}
 
 
@@ -1537,6 +1561,7 @@ async def update_feed(feed_url: str, request: Request, _=Depends(verify_agent_to
                 if k not in ("url", "route"):
                     f[k] = v
             _save_feeds_atomic(feeds)
+            from core.config import reload_settings; reload_settings()
             return {"status": "ok", "feed": f}
     raise HTTPException(status_code=404, detail="Feed 未找到")
 
@@ -1548,6 +1573,7 @@ async def toggle_feed(feed_url: str, enabled: bool, _=Depends(verify_agent_token
         if f.get("name") == feed_url or (f.get("url") or f.get("route")) == feed_url:
             f["enabled"] = enabled
             _save_feeds_atomic(feeds)
+            from core.config import reload_settings; reload_settings()
             return {"status": "ok", "feed": f}
     raise HTTPException(status_code=404, detail="Feed 未找到")
 
@@ -1562,6 +1588,7 @@ async def delete_feed(feed_url: str, _=Depends(verify_agent_token)):
     if len(new_feeds) == len(feeds):
         raise HTTPException(status_code=404, detail="Feed 未找到")
     _save_feeds_atomic(new_feeds)
+    from core.config import reload_settings; reload_settings()
     return {"status": "ok"}
 
 
@@ -2330,6 +2357,7 @@ async def update_filter_config_endpoint(request: Request, _=Depends(verify_agent
     body = await request.json()
     operator = request.client.host if request.client else "admin"
     update_filter_config(body, operator=operator)
+    from core.config import reload_settings; reload_settings()
     return {"status": "ok"}
 
 

@@ -602,7 +602,7 @@
 
     /* history/dedup/feeds 列表项 */
     #history-stream > div,
-    #feeds-list-container > div,
+    #feeds-list-container > .feed-row-item,
     #dedup-list-container > div {
       background: #FFFFFF !important;
       border-color: rgba(27,111,255,0.08) !important;
@@ -1089,7 +1089,7 @@
     }
     /* 历史列表 / feed 列表容器 */
     #history-stream > div,
-    #feeds-list-container > div,
+    #feeds-list-container > .feed-row-item,
     #dedup-list-container > div,
     #history-stream > div.border,
     .divide-y.divide-slate-800\/30 {
@@ -1934,17 +1934,20 @@
       box-shadow: 0 0 0 3px rgba(27,111,255,0.12) !important;
     }
 
-    /* 历史记录/feed/dedup 列表项 — 统一圆角 + hover 微浮 */
+    /* 历史记录/dedup 列表项 — 统一圆角 + hover 微浮 (信源项由独立规则控制) */
     #history-stream > div,
-    #feeds-list-container > div,
     #dedup-list-container > div {
       border-radius: 12px !important;
       padding: 12px 16px !important;
       border: 1px solid rgba(27,111,255,0.07) !important;
       transition: background 200ms ease !important;
     }
+    #feeds-list-container > .feed-row-item {
+      border-radius: 12px !important;
+      padding: 12px 16px !important;
+      border: 1px solid rgba(27,111,255,0.07) !important;
+    }
     #history-stream > div:hover,
-    #feeds-list-container > div:hover,
     #dedup-list-container > div:hover {
       background: rgba(27,111,255,0.04) !important;
       transform: none !important;
@@ -1972,14 +1975,12 @@
       font-weight: 600 !important;
       color: var(--text-primary) !important;
     }
-    #feeds-list-container > div,
     #history-stream > div,
     #dedup-list-container > div {
       border-radius: 12px !important;
       padding: 12px 16px !important;
       transition: background 200ms ease !important;
     }
-    #feeds-list-container > div:hover,
     #history-stream > div:hover,
     #dedup-list-container > div:hover {
       background: rgba(27,111,255,0.04) !important;
@@ -2127,10 +2128,112 @@
 
     /* ── 列表项 hover ── */
     #history-stream > div:hover,
-    #feeds-list-container > div:hover,
     #dedup-list-container > div:hover {
       background: transparent !important;
       transform: none !important;
+    }
+    /* 信源管理列表项 — 500ms hover 微放大 1.01 */
+    #feeds-list-container > .feed-row-item {
+      transition: transform 500ms ease, background 500ms ease, box-shadow 500ms ease !important;
+      cursor: pointer;
+    }
+    #feeds-list-container > .feed-row-item:hover {
+      background: rgba(27,111,255,0.06) !important;
+      transform: scale(1.01) !important;
+      box-shadow: 0 2px 12px rgba(27,111,255,0.10) !important;
+    }
+    /* 信源行双击展开后 hover 加速到 300ms */
+    #feeds-list-container > .feed-row-item.feed-expanded {
+      transition: transform 300ms ease, background 300ms ease, box-shadow 300ms ease !important;
+    }
+    #feeds-list-container > .feed-row-item.feed-expanded:hover {
+      background: rgba(27,111,255,0.06) !important;
+      transform: scale(1.01) !important;
+      box-shadow: 0 2px 12px rgba(27,111,255,0.10) !important;
+    }
+
+    /* 信源详情展开面板 — 蓝白主题 */
+    .feed-detail-panel {
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      transition: max-height 350ms cubic-bezier(0.4,0,0.2,1),
+                  opacity 300ms ease,
+                  padding 350ms cubic-bezier(0.4,0,0.2,1),
+                  margin 350ms cubic-bezier(0.4,0,0.2,1);
+      padding: 0 16px;
+      margin-top: 0;
+      background: linear-gradient(135deg, rgba(27,111,255,0.03) 0%, rgba(59,130,246,0.06) 100%);
+      border: 1px solid rgba(27,111,255,0.10);
+      border-radius: 0 0 12px 12px;
+      border-top: none;
+    }
+    .feed-detail-panel.open {
+      max-height: 280px;
+      opacity: 1;
+      padding: 16px;
+      margin-top: 4px;
+    }
+    .feed-detail-panel .detail-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(27,111,255,0.70);
+      margin-bottom: 4px;
+    }
+    .feed-detail-panel .detail-input {
+      width: 100%;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(27,111,255,0.15);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 200ms ease, box-shadow 200ms ease;
+    }
+    .feed-detail-panel .detail-input:focus {
+      border-color: rgba(27,111,255,0.50);
+      box-shadow: 0 0 0 3px rgba(27,111,255,0.10);
+    }
+    .feed-detail-panel .detail-input::placeholder {
+      color: rgba(148,163,184,0.50);
+    }
+    .feed-detail-panel .btn-save-feed {
+      background: linear-gradient(135deg, #1B6FFF 0%, #3B82F6 100%);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 20px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      transition: transform 200ms ease, box-shadow 200ms ease, opacity 200ms ease;
+      box-shadow: 0 2px 8px rgba(27,111,255,0.25);
+    }
+    .feed-detail-panel .btn-save-feed:hover {
+      transform: scale(1.03);
+      box-shadow: 0 4px 16px rgba(27,111,255,0.35);
+      opacity: 0.92;
+    }
+    .feed-detail-panel .btn-save-feed:active {
+      transform: scale(0.97);
+    }
+    .feed-detail-panel .btn-cancel-feed {
+      background: transparent;
+      color: rgba(27,111,255,0.70);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 16px;
+      border-radius: 8px;
+      border: 1px solid rgba(27,111,255,0.20);
+      cursor: pointer;
+      transition: background 200ms ease, color 200ms ease;
+    }
+    .feed-detail-panel .btn-cancel-feed:hover {
+      background: rgba(27,111,255,0.06);
+      color: rgba(27,111,255,0.90);
     }
     #log-console > div:hover {
       background: transparent !important;
@@ -2982,11 +3085,12 @@
     }
     /* Token统计面板 - 表格行hover效果 */
     .ts-detail-table tbody tr {
-      transition: transform 450ms ease, background-color 450ms ease;
+      transition: transform 450ms ease, background-color 450ms ease, box-shadow 450ms ease;
     }
     .ts-detail-table tbody tr:hover {
       transform: scale(1.01);
-      background-color: rgba(255,255,255,0.03);
+      background-color: rgba(0,0,0,0.15);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
     }
 
 
@@ -5345,11 +5449,16 @@
           else typeBadge = 'bg-blue-500/10 text-blue-400 border-blue-500/20';
 
           const row = document.createElement('div');
-          row.className = `flex items-center justify-between py-2 border-b border-subtle h-14 hover:bg-white/[0.01] px-2 rounded transition-all ${feed.enabled ? '' : 'opacity-60'}`;
+          row.className = `feed-row-item flex items-center justify-between py-2 border-b border-subtle h-14 px-2 rounded ${feed.enabled ? '' : 'opacity-60'}`;
+          row.dataset.feedName = feed.name;
+          row.dataset.feedUrl = feed.url || '';
+          row.dataset.feedRoute = feed.route || '';
+          row.dataset.feedDesc = feed.description || '';
+          row.dataset.feedType = feed.type;
           row.innerHTML = `
             <div class="flex items-center gap-3">
               <!-- Custom switch toggle -->
-              <div class="toggle ${feed.enabled ? 'on' : ''} shrink-0" onclick="toggleFeedState('${feed.name}', this)"></div>
+              <div class="toggle ${feed.enabled ? 'on' : ''} shrink-0"></div>
 
               <div class="flex items-center gap-2.5 min-w-[200px] truncate">
                 <h3 class="font-semibold text-sm text-slate-200 truncate" title="${feed.name}">${feed.name}</h3>
@@ -5361,14 +5470,46 @@
 
             <div class="flex items-center gap-4 shrink-0">
               <span class="text-[10px] font-mono text-slate-500 hidden md:inline truncate max-w-[200px]" title="${feed.url || feed.route}">${feed.url || feed.route}</span>
-              <button onclick="deleteFeed('${feed.name}')" class="text-slate-500 hover:text-red-400 p-1.5 transition-colors" title="删除">
+              <button class="btn-delete-feed text-slate-500 hover:text-red-400 p-1.5 transition-colors" title="删除">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
             </div>
           `;
           grid.appendChild(row);
 
-          // 动态绑定 toggle/delete onclick（避免 innerHTML 中特殊字符截断属性值）
+          // 详情展开面板
+          const detailPanel = document.createElement('div');
+          detailPanel.className = 'feed-detail-panel';
+          const feedUrlValue = feed.url || feed.route || '';
+          detailPanel.innerHTML = `
+            <div class="space-y-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <div class="detail-label">信源名称</div>
+                  <input type="text" class="detail-input detail-name" value="${feed.name}" placeholder="信源名称">
+                </div>
+                <div>
+                  <div class="detail-label">信源类型</div>
+                  <input type="text" class="detail-input detail-type" value="${feed.type}" placeholder="rss / rsshub / atom" disabled style="opacity:0.5;cursor:not-allowed">
+                </div>
+              </div>
+              <div>
+                <div class="detail-label">订阅 URL</div>
+                <input type="text" class="detail-input detail-url" value="${feedUrlValue}" placeholder="订阅地址">
+              </div>
+              <div>
+                <div class="detail-label">信源描述</div>
+                <input type="text" class="detail-input detail-desc" value="${feed.description || ''}" placeholder="信源描述（可选）">
+              </div>
+              <div class="flex items-center justify-end gap-2 pt-1">
+                <button class="btn-cancel-feed" onclick="collapseFeedDetail(this)">取消</button>
+                <button class="btn-save-feed" onclick="saveFeedDetail(this)">保存修改</button>
+              </div>
+            </div>
+          `;
+          grid.appendChild(detailPanel);
+
+          // 动态绑定 toggle/delete onclick
           const toggleEl = row.querySelector('.toggle');
           if (toggleEl) {
             if (feed.enabled !== false) {
@@ -5376,17 +5517,97 @@
             } else {
               toggleEl.classList.remove('on');
             }
-            toggleEl.onclick = function() { toggleFeedState(feed.name, this); };
+            toggleEl.onclick = function(e) { e.stopPropagation(); toggleFeedState(feed.name, this); };
           }
-          const deleteBtn = row.querySelector('button[title="删除"]');
+          const deleteBtn = row.querySelector('.btn-delete-feed');
           if (deleteBtn) {
-            deleteBtn.onclick = function() { deleteFeed(feed.name); };
+            deleteBtn.onclick = function(e) { e.stopPropagation(); deleteFeed(feed.name); };
           }
+
+          // 双击展开/折叠详情
+          row.addEventListener('dblclick', function() {
+            const isExpanded = row.classList.contains('feed-expanded');
+            if (isExpanded) {
+              row.classList.remove('feed-expanded');
+              detailPanel.classList.remove('open');
+            } else {
+              // 先关闭其他已展开的
+              document.querySelectorAll('#feeds-list-container .feed-row-item.feed-expanded').forEach(r => {
+                r.classList.remove('feed-expanded');
+                const nextPanel = r.nextElementSibling;
+                if (nextPanel && nextPanel.classList.contains('feed-detail-panel')) {
+                  nextPanel.classList.remove('open');
+                }
+              });
+              row.classList.add('feed-expanded');
+              detailPanel.classList.add('open');
+            }
+          });
         });
 
         lucide.createIcons();
       } catch (err) {
         showToast("拉取信源失败: " + err.message, "error");
+      }
+    }
+
+    function collapseFeedDetail(btn) {
+      const panel = btn.closest('.feed-detail-panel');
+      if (panel) {
+        panel.classList.remove('open');
+        // 找到对应的 row，移除 expanded 状态
+        const prev = panel.previousElementSibling;
+        if (prev && prev.classList.contains('feed-row-item')) {
+          prev.classList.remove('feed-expanded');
+        }
+      }
+    }
+
+    async function saveFeedDetail(btn) {
+      const panel = btn.closest('.feed-detail-panel');
+      if (!panel) return;
+      const row = panel.previousElementSibling;
+      if (!row || !row.classList.contains('feed-row-item')) return;
+
+      const newName = panel.querySelector('.detail-name').value.trim();
+      const newUrl = panel.querySelector('.detail-url').value.trim();
+      const newDesc = panel.querySelector('.detail-desc').value.trim();
+      const feedType = row.dataset.feedType;
+      const originalUrl = row.dataset.feedUrl || row.dataset.feedRoute;
+
+      if (!newName) {
+        showToast('信源名称不能为空', 'error');
+        return;
+      }
+      if (!newUrl) {
+        showToast('订阅 URL 不能为空', 'error');
+        return;
+      }
+
+      const body = { name: newName, description: newDesc };
+      if (feedType === 'rsshub') {
+        body.route = newUrl;
+      } else {
+        body.url = newUrl;
+      }
+
+      try {
+        const response = await fetch(
+          `${API_BASE}/feeds/${encodeURIComponent(originalUrl)}`,
+          {
+            method: 'PATCH',
+            headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          }
+        );
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        showToast('信源配置已保存', 'success');
+        // 折叠面板并刷新列表
+        panel.classList.remove('open');
+        row.classList.remove('feed-expanded');
+        setTimeout(() => fetchFeeds(), 300);
+      } catch (err) {
+        showToast('保存失败: ' + err.message, 'error');
       }
     }
 

@@ -9,9 +9,13 @@ AI 行业硬核资讯自动化抓取与 AI 处理脚本 (Service Layer v2.0)
 # Copyright (c) Karim shoair (D4Vinci). All rights reserved.
 # ========================================================
 
+import os
+os.environ["OTEL_SDK_DISABLED"] = "true"
+os.environ["OTEL_PYTHON_DISABLED"] = "true"
+os.environ["OTEL_TRACES_EXPORTER"] = "none"
+
 from core.config import get_settings, reload_settings
 import asyncio
-import os
 import sys
 import re
 import json
@@ -25,6 +29,9 @@ import threading
 import pytz
 import feedparser
 import requests
+import urllib3
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
 import random
 from scrapling.fetchers import Fetcher
 from bs4 import BeautifulSoup
@@ -60,22 +67,61 @@ _SCRAPER_UA_LIST = [
 
 class ScraperService:
     def __init__(self):
-        # 构建代理配置 (TASK-04)
-        proxies_dict = None
-        if get_settings().http_proxy:
-            proxies_dict = {
-                'http': get_settings().http_proxy,
-                'https': get_settings().http_proxy
-            }
-            logging.info(f"ScraperService HTTP/HTTPS 全局会话已配置网络代理: {get_settings().http_proxy}")
+        import json, os, pathlib, logging, requests, urllib3
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-        self.fetcher = Fetcher
-        self._proxies = proxies_dict
-        # 修复 N2【速度】：记录各节点本次运行的失败计数，失败 2 次后自动跳过该节点，仅实例级有效无需持久化
+        # ===== 物理级代理加载 =====
+        # 彻底抛弃 get_settings()，直接从磁盘读取 filter_config.json
+        # 这是唯一能在 APScheduler 后台子线程中 100% 拿到最新代理的方式
+        proxy_str = ""
+        try:
+            cfg_path = pathlib.Path(__file__).parent / "filter_config.json"
+            if cfg_path.exists():
+                with open(cfg_path, "r", encoding="utf-8") as f:
+                    cfg = json.load(f)
+                proxy_str = (
+                    cfg.get("http_proxy", "")
+                    or cfg.get("proxy", "")
+                    or cfg.get("httpProxy", "")
+                    or ""
+                ).strip()
+        except Exception as e:
+            logging.warning(f"[ScraperService] 物理读取 filter_config.json 失败: {e}")
+
+        # 若 filter_config.json 中没有，再尝试读取 settings.json
+        if not proxy_str:
+            try:
+                s_path = pathlib.Path(__file__).parent / "settings.json"
+                if s_path.exists():
+                    with open(s_path, "r", encoding="utf-8") as f:
+                        s = json.load(f)
+                    proxy_str = (
+                        s.get("http_proxy", "")
+                        or s.get("proxy", "")
+                        or ""
+                    ).strip()
+            except Exception as e:
+                logging.warning(f"[ScraperService] 物理读取 settings.json 失败: {e}")
+
+        # 强制写入 OS 环境变量（所有大小写组合），确保底层 urllib3 自动识别
+        if proxy_str:
+            # 自动补全 http:// 前缀
+            if not proxy_str.startswith("http"):
+                proxy_str = "http://" + proxy_str
+            for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+                os.environ[k] = proxy_str
+            self._proxies = {"http": proxy_str, "https": proxy_str}
+            logging.info(f"[ScraperService] 代理已从物理文件载入并注入 OS 环境: {proxy_str}")
+        else:
+            self._proxies = None
+            logging.warning("[ScraperService] 未检测到任何代理配置，将尝试直连（海外信源可能失败）")
+
         self._node_fail_count = {}
 
-    def _fetch_url(self, url: str) -> object:
-        """封装 Fetcher 配置与请求，统一在 get() 前使用 configure() 配置 API"""
+    def _fetch_url(self, url: str):
+        """用标准 requests 替代 Scrapling Fetcher，确保代理可靠传递。"""
+        import requests as _req
+
         headers = {
             "User-Agent": (
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -83,13 +129,33 @@ class ScraperService:
                 "Chrome/125.0.0.0 Safari/537.36"
             ),
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Referer": "https://www.google.com/",
+            "Accept-Language": "en-US,en;q=0.9",
         }
+
+        class _Response:
+            def __init__(self, status, body):
+                self.status = status
+                self.body = body
+
         try:
-            self.fetcher.configure(adaptive=True)
-        except Exception:
-            pass
-        return self.fetcher.get(url, timeout=15, proxies=self._proxies, headers=headers)
+            resp = _req.get(
+                url,
+                headers=headers,
+                proxies=self._proxies,
+                timeout=15,
+                verify=False,
+                allow_redirects=True,
+            )
+            return _Response(resp.status_code, resp.text)
+        except _req.exceptions.Timeout:
+            logging.error(f"[_fetch_url] 连接超时 (>15s): {url}")
+            return _Response(408, "")
+        except _req.exceptions.ProxyError as e:
+            logging.error(f"[_fetch_url] 代理连接失败 [{url}]: {e}")
+            return _Response(502, "")
+        except Exception as e:
+            logging.error(f"[_fetch_url] 请求失败 [{url}]: {type(e).__name__}: {e}")
+            return _Response(500, "")
 
     def _get_scraper_headers(self) -> dict:
         return {
@@ -109,6 +175,7 @@ class ScraperService:
                 timeout=12,           # 单源最长等待 12 秒
                 allow_redirects=True,
                 proxies=self._proxies,
+                verify=False,   # 走代理时忽略境外站点 SSL 证书校验，大幅提升成功率
             )
             resp.raise_for_status()
             parsed = feedparser.parse(resp.text)
@@ -433,28 +500,35 @@ class ScraperService:
             reraise=True,
         )
         def _fetch_with_tenacity():
+            # ✅ articles 和 failed_info 在这里赋值，后续处理也必须在这里
             articles, failed_info = self._fetch_single_source(feed)
             if failed_info:
                 raise RuntimeError(failed_info["error"])
+
+            # ✅ 截断逻辑必须在嵌套函数内部
             MAX_ARTICLES_PER_SOURCE = getattr(get_settings(), "max_articles_per_source", 30)
+            if len(articles) > MAX_ARTICLES_PER_SOURCE:
+                articles.sort(
+                    key=lambda x: str(x.get("publish_time", "")),
+                    reverse=True
+                )
+                articles_truncated = articles[:MAX_ARTICLES_PER_SOURCE]
+                logging.info(
+                    f"[信源截断] 信源 [{name}] 文章数超过上限，"
+                    f"已截取最新 {MAX_ARTICLES_PER_SOURCE} 篇"
+                )
+                return articles_truncated
 
-        if len(articles) > MAX_ARTICLES_PER_SOURCE:
-            # 按 publish_time 降序排序，保留最新的 N 篇
-            articles.sort(
-                key=lambda x: str(x.get("publish_time", "")),
-                reverse=True
-            )
-            articles = articles[:MAX_ARTICLES_PER_SOURCE]
-            logging.info(
-                f"[信源截断] 信源 [{source_name}] 文章数超过上限，已截取最新 {MAX_ARTICLES_PER_SOURCE} 篇"
-            )
+            # ✅ return 在嵌套函数内部
+            return articles
 
-        return articles
-
+        # ✅ @breaker 装饰的 _execute 必须在 _fetch_with_tenacity 定义之后、
+        #    且在 _fetch_feed_with_retry 的主体（非嵌套）层级上定义
         @breaker
         def _execute():
             return _fetch_with_tenacity()
 
+        # ✅ 主体逻辑：调用 _execute() 并做熔断异常处理
         try:
             articles = _execute()
             return articles, None
@@ -465,10 +539,14 @@ class ScraperService:
                 "name": name,
                 "source": name,
                 "url": url,
-                "error": "CircuitBreakerOpen"
+                "error": "熔断器开路，已自动跳过"
             }
         except Exception as e:
-            logging.error(f"信源 [{name}] 最终抓取失败（重试3次后仍失败）: {e}")
+            import traceback
+            logging.error(
+                f"[信源失败] {name}: {type(e).__name__}: {e}\n"
+                + traceback.format_exc()
+            )
             url = feed.get('url', f"RSSHub {feed.get('route', '')}")
             return [], {
                 "name": name,
@@ -493,43 +571,32 @@ class ScraperService:
         start_time = time.time()
         with tracer.start_as_current_span("fetch_source", attributes={"source": name, "type": ftype}) as span:
             try:
-                if ftype in ('rss', 'atom'):
-                    url = feed['url']
-                    try:
-                        source_articles = self._fetch_rss_source(url, name)
-                    except Exception as err:
-                        failed_info = {
-                            "name": name,
-                            "source": name,
-                            "url": url,
-                            "error": str(err)
-                        }
-                        logging.error(f"源 [{name}] 抓取失败: {err}")
-                elif ftype == 'rsshub':
-                    route = feed['route']
-                    xml_data = self.fetch_from_rsshub(route)
-                    if xml_data:
-                        parsed_feed = feedparser.parse(xml_data)
-                        source_articles = self._parse_feed_entries(parsed_feed.entries, name)
-                    else:
-                        failed_info = {
-                            "name": name,
-                            "source": name,
-                            "url": f"RSSHub {route}",
-                            "error": "所有镜像实例均请求超时"
-                        }
-                        logging.error(f"源 [{name}] 所有可用 RSSHub 镜像节点拉取失败")
+                feed_type = feed.get("type", "rss")
+                # 将 tsshub 视同 rsshub，走 RSSHub 路由抓取
+                if feed_type in ("rsshub", "tsshub"):
+                    route = feed.get("route", "")
+                    if not route:
+                        # route 为空则尝试从 url 字段提取路径部分
+                        from urllib.parse import urlparse
+                        parsed = urlparse(feed.get("url", ""))
+                        route = parsed.path
+                    raw_bytes = self.fetch_from_rsshub(route)
+                    if raw_bytes is None:
+                        raise Exception(f"所有 RSSHub 镜像均不可达，route={route}")
+                    import feedparser
+                    parsed_feed = feedparser.parse(raw_bytes)
+                    source_articles = self._parse_feed_entries(parsed_feed.entries, feed.get("name", route))
+
+                elif feed_type in ("rss", "atom"):
+                    # atom 与 rss 本质均可用 feedparser 解析
+                    url = feed.get("url", "")
+                    source_articles = self._fetch_rss_source(url, feed.get("name", url))
+
                 else:
-                    url = feed.get('url', feed.get('route', ''))
-                    try:
-                        source_articles = self._fetch_rss_source(url, name)
-                    except Exception as err:
-                        failed_info = {
-                            "name": name,
-                            "source": name,
-                            "url": url,
-                            "error": str(err)
-                        }
+                    # 未知类型回退
+                    url = feed.get("url", feed.get("route", ""))
+                    source_articles = self._fetch_rss_source(url, feed.get("name", url))
+
             except Exception as e:
                 url = feed.get('url', f"RSSHub {feed.get('route', '')}")
                 failed_info = {
@@ -1185,7 +1252,8 @@ class AIService:
             f"{filter_section}\n\n"
             "你必须将挑选出的高价值文章分级。严格输出 JSON 对象格式：\n"
             '{"T1": [序号数组], "T2": [序号数组]}\n\n'
-            f"数量强制红线：T1 (硬核核心) 必须挑选 {t1_min} 到 {t1_max} 篇；T2 (次等资讯/行业速递) 必须挑选 {t2_min} 到 {t2_max} 篇。若符合标准的绝对数量不足，则按实际极客标准输出，宁缺毋滥。\n\n"
+            f"输出数量参考范围：T1（硬核核心）期望 {t1_min}–{t1_max} 篇，T2（行业速递）期望 {t2_min}–{t2_max} 篇。\n"
+            "【最高优先级原则】：质量高于数量。若当前批次中符合 T1/T2 标准的文章数量不足，必须如实输出实际达标数量，允许 T1 或 T2 为空数组 []，绝对禁止为凑数而将不达标文章（营销软文、套壳产品宣传、无实质内容的版本号 patch 等）纳入输出。宁可输出空结果，也不输出低质内容。\n\n"
             "注意：绝对不要包含任何解释、开头、结尾、或 Markdown 代码块标记（如 ```json），只输出 JSON 对象本身。"
         )
 
