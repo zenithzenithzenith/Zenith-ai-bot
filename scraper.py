@@ -1,0 +1,197 @@
+import asyncio
+import calendar
+from datetime import datetime, timezone
+import logging
+import os
+import re
+import dateutil.parser
+import feedparser
+import httpx
+import requests
+from scrapling import Fetcher
+
+import config
+import database
+
+logger = logging.getLogger(__name__)
+
+
+def clean_html(text: str) -> str:
+    """清理 HTML 标签，返回纯文本"""
+    if not text:
+        return ""
+    cleaned = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def parse_entry_date(entry: dict) -> tuple[datetime | None, str]:
+    """解析 RSS 规范中的发布时间，返回 (UTC datetime, 格式化时间字符串)"""
+    st = entry.get("published_parsed") or entry.get("updated_parsed") or entry.get("created_parsed")
+    if st:
+        try:
+            timestamp = calendar.timegm(st)
+            dt = datetime.fromtimestamp(timestamp, tz=timezone.utc)
+            return dt, dt.isoformat()
+        except Exception:
+            pass
+
+    date_str = entry.get("published") or entry.get("updated") or entry.get("created")
+    if date_str:
+        try:
+            dt = dateutil.parser.parse(date_str)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            else:
+                dt = dt.astimezone(timezone.utc)
+            return dt, dt.isoformat()
+        except Exception:
+            return None, str(date_str)
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    return None, now_iso
+
+
+def fetch_single_source_sync(feed: dict, time_range_hours: int, proxy: str = None) -> list[dict]:
+    """同步抓取单个信源，补全代理支持与降级解析"""
+    source_name = feed.get("name", "Unknown Source")
+    url = feed.get("url")
+
+    # 如果是 RSSHub 类型且缺少完整 URL，补全 route
+    if not url and feed.get("type") == "rsshub" and feed.get("route"):
+        url = f"https://rsshub.app{feed['route']}"
+
+    if not url:
+        logger.warning(f"信源 [{source_name}] 缺失 URL，跳过")
+        return []
+
+    logger.info(f"开始抓取信源: {source_name} ({url})")
+    parsed_feed = None
+
+    headers = {
+        "User-Agent": getattr(feedparser, "USER_AGENT", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Feedparser/6.0")
+    }
+
+    proxies_dict = {"http": proxy, "https": proxy} if proxy else None
+
+    # 方式 1：使用 Scrapling 抓取
+    try:
+        fetcher = Fetcher()
+        kwargs = {}
+        if proxy:
+            kwargs["proxy"] = proxy
+        response = fetcher.get(url, timeout=10, **kwargs)
+        if response and hasattr(response, "body") and response.body:
+            parsed_feed = feedparser.parse(response.body)
+    except Exception as e:
+        logger.warning(f"Scrapling 抓取 [{source_name}] 异常: {e}")
+
+    # 方式 2：使用 requests + 代理抓取
+    if not parsed_feed or not getattr(parsed_feed, "entries", None):
+        try:
+            resp = requests.get(url, headers=headers, proxies=proxies_dict, timeout=10)
+            if resp.status_code == 200:
+                parsed_feed = feedparser.parse(resp.content)
+        except Exception as e:
+            logger.warning(f"Requests 抓取 [{source_name}] 异常: {e}")
+
+    # 方式 3：使用 httpx + 代理抓取
+    if not parsed_feed or not getattr(parsed_feed, "entries", None):
+        try:
+            client_kwargs = {}
+            if proxy:
+                client_kwargs["proxy"] = proxy
+            with httpx.Client(**client_kwargs, timeout=10.0, follow_redirects=True) as client:
+                resp = client.get(url, headers=headers)
+                if resp.status_code == 200:
+                    parsed_feed = feedparser.parse(resp.content)
+        except Exception as e:
+            logger.warning(f"HTTPX 抓取 [{source_name}] 异常: {e}")
+
+    # 方式 4：如果代理均失败，尝试直连 feedparser 兜底
+    if not parsed_feed or not getattr(parsed_feed, "entries", None):
+        try:
+            parsed_feed = feedparser.parse(url, agent=headers["User-Agent"])
+        except Exception as e:
+            logger.error(f"信源 [{source_name}] 全部模式抓取失败: {e}")
+            return []
+
+    entries = getattr(parsed_feed, "entries", [])
+    logger.info(f"信源 [{source_name}] 返回 {len(entries)} 条原始数据")
+
+    now_utc = datetime.now(timezone.utc)
+    articles = []
+
+    for entry in entries:
+        entry_url = entry.get("link") or entry.get("id") or entry.get("href")
+        if not entry_url:
+            continue
+
+        # 去重检查：如果已在 dedup 库中，跳过
+        try:
+            if database.is_duplicate(entry_url):
+                logger.debug(f"文章已存在去重库中，跳过: {entry_url}")
+                continue
+        except Exception:
+            pass
+
+        # 时间筛选
+        pub_dt, pub_str = parse_entry_date(entry)
+        if pub_dt:
+            age_hours = (now_utc - pub_dt).total_seconds() / 3600.0
+            if age_hours > time_range_hours:
+                continue
+            if age_hours < -24:
+                continue
+
+        # 提取标题
+        title = entry.get("title", "Untitled").strip()
+
+        # 提取正文/摘要片段
+        raw_summary = entry.get("summary") or entry.get("description") or ""
+        if not raw_summary and entry.get("content"):
+            content_list = entry.get("content")
+            if isinstance(content_list, list) and len(content_list) > 0:
+                raw_summary = content_list[0].get("value", "")
+
+        snippet = clean_html(raw_summary)
+        if len(snippet) > 500:
+            snippet = snippet[:500] + "..."
+
+        articles.append({
+            "url": entry_url,
+            "title": title,
+            "published_at": pub_str,
+            "source_name": source_name,
+            "content_snippet": snippet,
+        })
+
+    logger.info(f"信源 [{source_name}] 经过时间筛选与去重后剩余 {len(articles)} 篇文章")
+    return articles
+
+
+async def fetch_all_sources(feeds: list) -> list[dict]:
+    """并发爬取所有信源，返回文章列表"""
+    database.init_db()
+    filter_cfg = config.get_filter_config()
+    time_range_hours = filter_cfg.get("time_range_hours", 120)
+    proxy = filter_cfg.get("http_proxy") or None
+
+    enabled_feeds = [f for f in feeds if f.get("enabled", True) is not False]
+    if not enabled_feeds:
+        return []
+
+    tasks = [
+        asyncio.to_thread(fetch_single_source_sync, feed, time_range_hours, proxy)
+        for feed in enabled_feeds
+    ]
+
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    all_articles = []
+    for res in results:
+        if isinstance(res, list):
+            all_articles.extend(res)
+        elif isinstance(res, Exception):
+            logger.error(f"抓取信源发生未捕获异常: {res}")
+
+    return all_articles

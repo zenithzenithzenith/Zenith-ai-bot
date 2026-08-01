@@ -4392,6 +4392,46 @@
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
+      async getStats() {
+        const response = await fetch(`${API_BASE}/api/stats`);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response.json();
+      },
+      async getRuns() {
+        const response = await fetch(`${API_BASE}/api/runs`);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response.json();
+      },
+      async getRunArticles(runId) {
+        const response = await fetch(`${API_BASE}/api/runs/${runId}/articles`);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response.json();
+      },
+      async getFeeds() {
+        const response = await fetch(`${API_BASE}/api/feeds`);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response.json();
+      },
+      async getFilterConfig() {
+        const response = await fetch(`${API_BASE}/api/filter-config`);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response.json();
+      },
+      async getChannelsConfig() {
+        const response = await fetch(`${API_BASE}/api/channels-config`);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response.json();
+      },
+      async startRun() {
+        const response = await fetch(`${API_BASE}/api/run/start`, { method: 'POST' });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response.json();
+      },
+      async getRunStatus(runId) {
+        const response = await fetch(`${API_BASE}/api/run/${runId}/status`);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return await response.json();
+      },
       async getSchedulerConfig() {
         const response = await fetch(`${API_BASE}/config/scheduler`);
         if (!response.ok) throw new Error("HTTP " + response.status);
@@ -5202,32 +5242,79 @@
     }
 
     async function triggerRun() {
+      const btn = document.getElementById('run-now-btn');
+      const spinner = document.getElementById('overview-refresh-spinner');
+      const statusTextEl = document.getElementById('overview-status-text');
+      const summaryEl = document.getElementById('overview-last-run-summary');
+
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'pointer-events-none');
+        btn.innerHTML = `<svg class="animate-spin w-4 h-4 mr-1 inline" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path></svg> 爬取中...`;
+      }
+      if (spinner) spinRefreshIcon(spinner);
+
       try {
-        const response = await fetch(`${API_BASE}/run`, {
-          method: 'POST',
-          headers: authHeaders()
-        });
-        if (response.status === 409) {
-          showToast("工作流已在后台运行中，请勿重复触发", "warning");
-          return;
-        }
-        if (!response.ok) throw new Error("HTTP " + response.status);
+        const res = await ApiService.startRun();
+        const runId = res.run_id;
+        showToast(`⏳ 任务已启动 (${runId})，正在后台爬取与AI处理...`, 'info');
 
-        showToast("工作流已在后台启动，开始轮询...", "success");
-        fetchStatus();
+        const pollInterval = setInterval(async () => {
+          try {
+            const st = await ApiService.getRunStatus(runId);
+            
+            if (statusTextEl) {
+              statusTextEl.innerHTML = `⏳ 正在爬取... 已抓取 ${st.fetched_count || 0} 篇`;
+              statusTextEl.className = 'text-2xl font-bold tracking-tight text-amber-300 animate-pulse';
+            }
 
-        const runResult = await pollForNewReport(Date.now());
-        if (runResult) {
-          cachedPreviewReport = runResult;
-          showToast('运行完成，共推送 ' + (runResult.articles_pushed || 0) + ' 篇', 'success');
-          await fetchHistory();  // 刷新历史列表
-        } else {
-          showToast('运行超时（5分钟），请查看日志', 'warning');
-        }
+            if (st.status === 'done') {
+              clearInterval(pollInterval);
+              if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'pointer-events-none');
+                btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i><span>立即运行</span>`;
+              }
+              if (statusTextEl) {
+                statusTextEl.innerHTML = `✅ 爬取完成：共 ${st.fetched_count} 篇 → AI筛选后 ${st.filtered_count} 篇 (T1:${st.t1_count} / T2:${st.t2_count})`;
+                statusTextEl.className = 'text-xl font-bold text-emerald-400';
+              }
+              if (summaryEl) {
+                summaryEl.textContent = `消耗 ${st.token_used ? st.token_used.toLocaleString() : 0} tokens | 推送完毕`;
+              }
+              showToast(`✅ 爬取并处理完成！筛选得出 ${st.filtered_count} 篇文章`, 'success');
+
+              await fetchDashboardStats();
+              await fetchHistory();
+              await loadPreviewFromHistory(runId);
+              lucide.createIcons();
+
+            } else if (st.status === 'failed') {
+              clearInterval(pollInterval);
+              if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'pointer-events-none');
+                btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i><span>立即运行</span>`;
+              }
+              if (statusTextEl) {
+                statusTextEl.innerHTML = `❌ 运行失败，请查看日志`;
+                statusTextEl.className = 'text-2xl font-bold text-red-400';
+              }
+              showToast(`❌ 任务运行失败 (${runId})`, 'error');
+              lucide.createIcons();
+            }
+          } catch (err) {
+            console.warn('轮询运行状态失败:', err);
+          }
+        }, 3000);
+
       } catch (err) {
-        showToast("启动后台工作流失败: " + err.message, "error");
-      } finally {
-        fetchStatus();
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-50', 'pointer-events-none');
+          btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i><span>立即运行</span>`;
+        }
+        showToast(`启动任务失败: ${err.message}`, 'error');
       }
     }
 
@@ -5870,94 +5957,94 @@
     }
 
     // ==================== PANEL 5: PREVIEW ====================
-    async function loadPreviewFromHistory() {
-      // 如果已有 dry-run 缓存，优先显示
-      if (cachedPreviewReport && cachedPreviewReport.is_dry_run) {
-        renderPreviewReport();
-        return;
-      }
-
-      // 否则从后端取最近一次历史
-      try {
-        const response = await fetch(`${API_BASE}/history?limit=5`);
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const data = await response.json();
-        const runs = Array.isArray(data) ? data : (data.runs || []);
-        const latest = runs.find(r => r.report_content && r.report_content.trim().length > 20);
-
-        if (latest) {
-          cachedPreviewReport = {
-            run_id: latest.run_id,
-            articles_pushed: latest.articles_pushed || 0,
-            report_content: latest.report_content,
-            is_dry_run: false,
-            status: latest.status
-          };
-        } else if (!cachedPreviewReport) {
-          cachedPreviewReport = null;
-        }
-      } catch (err) {
-        console.warn('加载历史报告失败:', err);
-      }
-
-      renderPreviewReport();
-    }
-
-    function renderPreviewReport() {
-      const empty = document.getElementById('preview-empty-state');
-      const article = document.getElementById('preview-md-body');
-      const badge = document.getElementById('preview-meta-badge');
+    async function loadPreviewFromHistory(targetRunId) {
+      const emptyEl = document.getElementById('preview-empty-state');
+      const bodyEl = document.getElementById('preview-md-body');
+      const badgeEl = document.getElementById('preview-meta-badge');
       const copyBtn = document.getElementById('preview-copy-btn');
 
-      if (!cachedPreviewReport) {
-        empty.classList.remove('hidden');
-        article.classList.add('hidden');
-        badge.classList.add('hidden');
-        copyBtn.classList.add('hidden');
-        return;
-      }
-
-      empty.classList.add('hidden');
-      article.classList.remove('hidden');
-      badge.classList.remove('hidden');
-      copyBtn.classList.remove('hidden');
-
-      badge.className = 'text-xs font-semibold px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20';
-      const runLabel = cachedPreviewReport.is_dry_run ? '试运行预览' : '最近推送';
-      const statusLabel = cachedPreviewReport.status === 'success' ? ' · 推送成功' :
-                          cachedPreviewReport.status === 'no_content' ? ' · 无新内容' : '';
-      badge.textContent = `${runLabel} ${formatDateTime(cachedPreviewReport.run_id)} — ${cachedPreviewReport.articles_pushed} 篇${statusLabel}`;
-
-      const renderer = new marked.Renderer();
-      renderer.link = function(href, title, text) {
-        if (typeof href === 'object' && href !== null) {
-          ({ href, title, text } = href);
+      try {
+        let runId = targetRunId;
+        if (!runId) {
+          const runs = await ApiService.getRuns();
+          if (Array.isArray(runs) && runs.length > 0) {
+            runId = runs[0].id || runs[0].run_id;
+          }
         }
-        return `<a href="${href || '#'}" title="${title || ''}" target="_blank" rel="noopener noreferrer" class="text-[var(--text-link)] hover:underline inline-flex items-center gap-0.5">${text || href || ''} <i data-lucide="external-link" class="w-3 h-3 inline"></i></a>`;
-      };
-      marked.setOptions({ renderer: renderer });
 
-      const content = cachedPreviewReport.report_content || '';
-      article.innerHTML = marked.parse(content);
-      if (content.trimEnd().endsWith('[truncated]') || content.includes('...[truncated]')) {
-        const notice = document.createElement('div');
-        notice.className = 'text-xs text-amber-500 mt-3 border border-amber-500/20 bg-amber-500/5 rounded px-3 py-2';
-        notice.textContent = '⚠ 报告内容过长已被后端截断，完整内容请查看日志页。';
-        article.appendChild(notice);
-      }
-
-      article.querySelectorAll('h2').forEach(h2 => {
-        const text = h2.textContent;
-        if (text.includes('T1') || text.includes('核心情报')) {
-          h2.style.borderLeft = '3px solid var(--accent-blue)';
-          h2.style.paddingLeft = '0.75rem';
-        } else if (text.includes('T2') || text.includes('行业速报')) {
-          h2.style.borderLeft = '3px solid var(--text-muted)';
-          h2.style.paddingLeft = '0.75rem';
+        if (!runId) {
+          if (emptyEl) emptyEl.classList.remove('hidden');
+          if (bodyEl) bodyEl.classList.add('hidden');
+          if (badgeEl) badgeEl.classList.add('hidden');
+          return;
         }
-      });
 
-      lucide.createIcons();
+        const articles = await ApiService.getRunArticles(runId);
+        if (!articles || articles.length === 0) {
+          if (emptyEl) emptyEl.classList.remove('hidden');
+          if (bodyEl) bodyEl.classList.add('hidden');
+          if (badgeEl) badgeEl.classList.add('hidden');
+          return;
+        }
+
+        if (emptyEl) emptyEl.classList.add('hidden');
+        if (bodyEl) bodyEl.classList.remove('hidden');
+        if (badgeEl) {
+          badgeEl.classList.remove('hidden');
+          badgeEl.textContent = `运行: ${runId} | 共 ${articles.length} 篇AI精选`;
+        }
+        if (copyBtn) copyBtn.classList.remove('hidden');
+
+        // T1 排在前，T2 排在后
+        const sortedArts = [...articles].sort((a, b) => {
+          if (a.tier === 'T1' && b.tier !== 'T1') return -1;
+          if (a.tier !== 'T1' && b.tier === 'T1') return 1;
+          return 0;
+        });
+
+        let html = `<div class="space-y-4">`;
+        sortedArts.forEach((art) => {
+          const isT1 = art.tier === 'T1';
+          const badgeClass = isT1
+            ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40 font-bold'
+            : 'bg-slate-700/60 text-slate-400 border border-slate-600 font-semibold';
+          const cardBorder = isT1 ? 'border-blue-500/30 bg-blue-500/[0.02]' : 'border-slate-800 bg-overlay';
+
+          html += `
+            <div class="p-4 rounded-xl border ${cardBorder} transition-all hover:border-slate-700">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs px-2 py-0.5 rounded ${badgeClass}">【${art.tier || 'T2'}】</span>
+                  <span class="text-xs font-semibold text-slate-400">${escapeHtml(art.source_name || '信源')}</span>
+                </div>
+                <span class="text-xs text-slate-500 font-mono">${formatDateTimeShort(art.published_at)}</span>
+              </div>
+              <h3 class="text-base ${isT1 ? 'font-bold text-slate-100' : 'font-medium text-slate-200'} mb-2 leading-snug">
+                ${escapeHtml(art.title)}
+              </h3>
+              <div class="text-xs text-slate-300 mb-3 bg-black/20 p-3 rounded-lg border border-white/5 leading-relaxed">
+                <span class="text-slate-400 font-medium">摘要：</span>${escapeHtml(art.summary || '无摘要')}
+              </div>
+              <div class="flex items-center justify-between">
+                <a href="${art.url}" target="_blank" class="text-xs text-blue-400 hover:text-blue-300 font-semibold inline-flex items-center gap-1 hover:underline">
+                  原文链接 →
+                </a>
+              </div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+
+        bodyEl.innerHTML = html;
+        lucide.createIcons();
+
+      } catch (err) {
+        console.warn('加载预览报告失败:', err);
+        if (emptyEl) {
+          emptyEl.classList.remove('hidden');
+          emptyEl.querySelector('h3').textContent = '数据加载失败，请确认服务已启动';
+        }
+      }
     }
 
     function copyPreviewRawText() {
@@ -7584,6 +7671,61 @@
       }
     });
 
+    async function fetchDashboardStats() {
+      try {
+        const data = await ApiService.getStats();
+        
+        const statusTextEl = document.getElementById('overview-status-text');
+        const summaryEl = document.getElementById('overview-last-run-summary');
+        const timeEl = document.getElementById('overview-last-run-time');
+        
+        if (statusTextEl) {
+          if (data.last_run_status === 'running') {
+            statusTextEl.innerHTML = '● 正在爬取处理...';
+            statusTextEl.className = 'text-2xl font-bold tracking-tight text-amber-300 animate-pulse';
+          } else if (data.last_run_status === 'failed') {
+            statusTextEl.innerHTML = '● 运行产生异常';
+            statusTextEl.className = 'text-2xl font-bold tracking-tight text-red-400';
+          } else {
+            statusTextEl.innerHTML = '● 服务正常就绪';
+            statusTextEl.className = 'text-2xl font-bold tracking-tight text-white';
+          }
+        }
+
+        if (summaryEl) {
+          summaryEl.textContent = `上次运行: T1 ${data.last_run_t1 || 0} 篇 / T2 ${data.last_run_t2 || 0} 篇`;
+        }
+        if (timeEl) {
+          timeEl.textContent = `LAST RUN: ${data.last_run_at ? formatDateTimeShort(data.last_run_at) : '--'}`;
+        }
+
+        const pushedCountEl = document.getElementById('overview-pushed-count');
+        if (pushedCountEl) pushedCountEl.textContent = (data.total_articles_pushed || 0).toLocaleString();
+
+        const tokensCountEl = document.getElementById('overview-tokens-count');
+        if (tokensCountEl) tokensCountEl.textContent = (data.total_tokens_used || 0).toLocaleString();
+
+        const totalRunsEl = document.getElementById('ov-stat-total-runs');
+        if (totalRunsEl) totalRunsEl.textContent = data.total_runs || 0;
+
+        const totalPushedEl = document.getElementById('ov-stat-total-pushed');
+        if (totalPushedEl) totalPushedEl.textContent = data.total_articles_pushed || 0;
+
+      } catch (err) {
+        console.warn('获取仪表盘统计指标失败:', err);
+      }
+    }
+
+    async function initDashboard() {
+      console.log('🚀 初始化 Dashboard 数据全面联通...');
+      await fetchDashboardStats();
+      await fetchHistory();
+      await loadPreviewFromHistory();
+      await fetchDedup(1);
+      await fetchFeeds();
+      await fetchFilterConfig();
+    }
+
     // Global Initialization
     window.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
@@ -7615,8 +7757,9 @@
         openBtn.onclick = toggleMobileSidebar;
       }
 
-      // 立即检测一次连接状态
+      // 立即检测一次连接状态与初始化数据联通
       checkServiceStatus();
+      initDashboard();
       switchPanel('preview');
 
       // 延迟一帧初始化滑动指示器（等 nav 渲染完成）

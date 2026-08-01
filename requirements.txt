@@ -1,52 +1,11 @@
+fastapi>=0.110,<1.0
+uvicorn>=0.29,<1.0
 scrapling>=0.2,<1.0
 feedparser>=6.0,<7.0
 beautifulsoup4>=4.12,<5.0
-pytz>=2024.1
-python-dotenv>=1.0,<2.0
 requests>=2.31,<3.0
-tenacity>=8.2,<10.0
-apscheduler>=3.10,<4.0
-fastapi>=0.110,<1.0
-uvicorn>=0.29,<1.0
-filelock>=3.13,<4.0
+python-dotenv>=1.0,<2.0
+pytz>=2024.1
+python-dateutil>=2.9.0
 httpx>=0.25.0
-toml>=0.10.2
-deep-translator>=1.11.0
-python-docx>=1.1.0
-python-multipart>=0.0.9
-tencentcloud-sdk-python-tmt
-# PROD-4: API 速率限制
-slowapi>=0.1.9
-# PROD-5: 结构化 JSON 日志
-python-json-logger>=2.0.7
-# GAP-01: SQLAlchemy ORM 持久化层
-sqlalchemy>=2.0,<3.0
-alembic>=1.13,<2.0
-# GAP-03: Resilience & Circuit Breaker
-circuitbreaker>=1.4.0
-
-pydantic-settings>=2.0
-dynaconf>=3.0
-aiosmtplib>=3.0.1
 litellm>=1.0.0
-prefect>=2.0,<3.0
-
-# UPGRADE-03: 持久化记忆（跨会话文章偏好学习）
-mem0ai>=2.0.10,<3.0
-chromadb>=1.0,<2.0
-fastembed>=0.4.0
-
-# UPGRADE-04: 语义去重（标题向量相似度，避免同事件多次推送）
-# 复用 UPGRADE-03 的 fastembed 做 ONNX embedding；向量存 db.Article.embedding 列，
-# 用 numpy 算余弦相似度，不依赖 chroma-hnswlib（Py3.14 下无法编译）。
-numpy>=1.26
-prometheus-fastapi-instrumentator>=7.0.0
-opentelemetry-exporter-otlp-proto-http>=1.20.0
-curl-cffi>=0.7.0
-playwright>=1.40.0
-browserforge>=1.0.0
-agno>=2.0.0
-
-# AI生成
-
-ratelimit>=2.2.1
