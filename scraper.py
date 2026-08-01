@@ -52,7 +52,7 @@ def parse_entry_date(entry: dict) -> tuple[datetime | None, str]:
 
 
 def fetch_single_source_sync(feed: dict, time_range_hours: int, proxy: str = None) -> list[dict]:
-    """同步抓取单个信源，补全代理支持与降级解析"""
+    """同步抓取单个信源，单次请求最长超时控制在 10s 以内"""
     source_name = feed.get("name", "Unknown Source")
     url = feed.get("url")
 
@@ -169,8 +169,24 @@ def fetch_single_source_sync(feed: dict, time_range_hours: int, proxy: str = Non
     return articles
 
 
+async def fetch_single_source_with_timeout(feed: dict, time_range_hours: int, proxy: str = None) -> list[dict]:
+    """带有 30s 超时防护的单信源异步抓取"""
+    source_name = feed.get("name", "Unknown Source")
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(fetch_single_source_sync, feed, time_range_hours, proxy),
+            timeout=30.0
+        )
+    except asyncio.TimeoutError:
+        logger.warning(f"信源 [{source_name}] 抓取超过 30 秒限制，已超时跳过")
+        return []
+    except Exception as e:
+        logger.error(f"抓取信源 [{source_name}] 发生未捕获异常: {e}")
+        return []
+
+
 async def fetch_all_sources(feeds: list) -> list[dict]:
-    """并发爬取所有信源，返回文章列表"""
+    """并发爬取所有信源，每个信源独立 30s 超时防死锁，失败不中断总体流程"""
     database.init_db()
     filter_cfg = config.get_filter_config()
     time_range_hours = filter_cfg.get("time_range_hours", 120)
@@ -181,7 +197,7 @@ async def fetch_all_sources(feeds: list) -> list[dict]:
         return []
 
     tasks = [
-        asyncio.to_thread(fetch_single_source_sync, feed, time_range_hours, proxy)
+        fetch_single_source_with_timeout(feed, time_range_hours, proxy)
         for feed in enabled_feeds
     ]
 

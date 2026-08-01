@@ -98,16 +98,20 @@ def update_run(run_id: str, **kwargs):
 
 
 def get_run(run_id: str) -> dict | None:
-    """获取单条运行记录"""
+    """获取单条运行记录，补全 run_id 字段"""
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM runs WHERE id = ?", (run_id,))
         row = cursor.fetchone()
-        return dict(row) if row else None
+        if not row:
+            return None
+        res = dict(row)
+        res["run_id"] = res["id"]
+        return res
 
 
 def insert_article(article_dict: dict):
-    """插入文章，url_hash 重复则跳过"""
+    """插入文章，基于 id/url_hash 去重，避免重复抛出异常"""
     url = article_dict.get("url", "")
     art_id = article_dict.get("id") or get_md5(url)
     run_id = article_dict.get("run_id", "")
@@ -136,18 +140,23 @@ def get_run_articles(run_id: str) -> list[dict]:
     """查某次运行的所有文章"""
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM articles WHERE run_id = ? ORDER BY created_at ASC", (run_id,))
+        cursor.execute("SELECT id, title, url, published_at, summary, tier, source_name FROM articles WHERE run_id = ? ORDER BY created_at ASC", (run_id,))
         rows = cursor.fetchall()
         return [dict(row) for row in rows]
 
 
 def get_all_runs() -> list[dict]:
-    """查所有运行记录（按时间倒序）"""
+    """查所有运行记录（按时间倒序），保证返回 run_id 字段"""
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM runs ORDER BY created_at DESC")
         rows = cursor.fetchall()
-        return [dict(row) for row in rows]
+        result = []
+        for row in rows:
+            d = dict(row)
+            d["run_id"] = d.get("id", "")
+            result.append(d)
+        return result
 
 
 def is_duplicate(url: str) -> bool:
@@ -160,7 +169,7 @@ def is_duplicate(url: str) -> bool:
 
 
 def add_to_dedup(url: str, title: str):
-    """加入去重库"""
+    """加入去重库（使用 INSERT OR IGNORE 确保原子去重）"""
     url_hash = get_md5(url)
     added_at = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
@@ -172,11 +181,23 @@ def add_to_dedup(url: str, title: str):
         conn.commit()
 
 
-def get_dedup_list() -> list[dict]:
-    """读取去重库全部内容"""
+def clear_dedup() -> int:
+    """清空 dedup 表所有记录，返回清空的条数"""
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM dedup ORDER BY added_at DESC")
+        cursor.execute("SELECT COUNT(*) as count FROM dedup")
+        row = cursor.fetchone()
+        count = row["count"] if row else 0
+        cursor.execute("DELETE FROM dedup")
+        conn.commit()
+        return count
+
+
+def get_dedup_list() -> list[dict]:
+    """读取去重库全部内容，仅包含 url, title, added_at 字段"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT url, title, added_at FROM dedup ORDER BY added_at DESC")
         rows = cursor.fetchall()
         return [dict(row) for row in rows]
 
@@ -204,7 +225,7 @@ def get_run_filtered_articles(run_id: str) -> list[dict]:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT title, url, published_at, summary, tier, source_name
+            SELECT id, title, url, published_at, summary, tier, source_name
             FROM articles
             WHERE run_id = ? AND tier IS NOT NULL AND tier != ''
             ORDER BY created_at ASC
@@ -226,7 +247,8 @@ def get_stats() -> dict:
 
         total_runs = row["total_runs"] or 0
         total_pushed = row["total_pushed"] or 0
-        total_tokens = row["total_tokens"] or 0
+        extra_tokens = int(get_setting("extra_tokens_used", "0") or "0")
+        total_tokens = (row["total_tokens"] or 0) + extra_tokens
 
         cursor.execute("SELECT * FROM runs ORDER BY created_at DESC LIMIT 1")
         last_run = cursor.fetchone()
@@ -254,3 +276,32 @@ def get_stats() -> dict:
             }
 
 
+def get_setting(key: str, default: str = "") -> str:
+    """获取 settings 表中的配置项"""
+    try:
+        with get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT value FROM settings WHERE key = ?", (key,))
+            row = cursor.fetchone()
+            return row["value"] if row else default
+    except Exception:
+        return default
+
+
+def set_setting(key: str, value: str) -> None:
+    """写入或更新 settings 表配置项"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+        INSERT INTO settings (key, value) VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        """, (key, str(value)))
+        conn.commit()
+
+
+def increment_total_tokens(amount: int) -> None:
+    """将 token 消耗追加记录"""
+    if not amount or amount <= 0:
+        return
+    current = int(get_setting("extra_tokens_used", "0") or "0")
+    set_setting("extra_tokens_used", str(current + amount))

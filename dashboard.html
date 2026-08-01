@@ -3101,8 +3101,8 @@
   <!-- TOP-LEVEL CONSTANT -->
   <script>
     // ★ Fix：兼容 file:// 和 http:// 双模式，统一后端地址
-    const API_BASE = window.location.protocol === 'file:'
-      ? 'http://127.0.0.1:8765'
+    const API_BASE = (window.location.protocol === 'file:' || !window.location.port)
+      ? 'http://127.0.0.1:8000'
       : window.location.origin;
 
     // ── 全局 Agent Token（从 localStorage 读取，可在设置面板配置）──
@@ -3123,6 +3123,15 @@
     }
 
   </script>
+
+  <!-- 全局服务未启动红色错误提示条 (Task 3-5) -->
+  <div id="service-error-banner" class="hidden fixed top-0 left-0 right-0 z-[999] bg-red-600/95 backdrop-blur text-white px-4 py-2 text-xs font-semibold flex items-center justify-between shadow-xl">
+    <span class="flex items-center gap-2">
+      <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+      <span>⚠️ 后端服务连接失败，请确认已运行 start.bat 并等待启动完成</span>
+    </span>
+    <button onclick="document.getElementById('service-error-banner').classList.add('hidden')" class="text-white/80 hover:text-white text-sm font-bold ml-4 p-1">✕</button>
+  </div>
 
   <!-- Left Sidebar (紧凑 w-56) -->
   <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-56 bg-surface border-r border-default backdrop-blur-md flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out" style="transition: width 250ms cubic-bezier(0.4, 0, 0.2, 1), transform 300ms ease-in-out;">
@@ -3375,6 +3384,9 @@
                 <i data-lucide="play" class="w-4 h-4"></i>
                 立即运行
               </button>
+              <button id="cancel-run-btn" onclick="cancelCurrentRun()" class="hidden px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white rounded text-xs font-semibold btn-press transition-all">
+                ⛔ 取消
+              </button>
               <button id="dry-run-btn" onclick="triggerDryRun()" class="flex-1 flex items-center justify-center gap-2">
                 <i data-lucide="eye" class="w-4 h-4"></i>
                 试运行
@@ -3568,6 +3580,13 @@
         <!-- Feeds Table list (Compact Table Row) -->
         <div id="feeds-list-container" class="bg-surface border border-default rounded-xl p-3 space-y-2 gap-3">
           <!-- Loaded by JS -->
+        </div>
+
+        <div class="flex justify-end pt-3">
+          <button id="btn-save-feeds" onclick="saveFeedsConfig()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-semibold shadow-lg shadow-emerald-900/20 btn-press transition-all flex items-center gap-1.5">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+            <span id="btn-save-feeds-text">保存信源配置</span>
+          </button>
         </div>
       </section>
 
@@ -3965,8 +3984,7 @@
             <i data-lucide="file-question" class="w-8 h-8"></i>
           </div>
           <div class="text-center space-y-1">
-            <h3 class="text-sm font-medium text-slate-300">暂无报告内容</h3>
-            <p class="text-xs text-slate-500 max-w-xs mx-auto leading-normal">请先到"概览"面板中点击【试运行】获取一份报告，或点击【立即运行】以启动自动推送。</p>
+            <h3 class="text-sm font-medium text-slate-400">暂无筛选结果，请先运行一次爬取任务</h3>
           </div>
           <button onclick="switchPanel('overview')" class="mt-2 px-4 py-1.5 border border-slate-700 hover:bg-white/[0.03] rounded-md text-xs font-semibold text-slate-400">
             前往概览
@@ -4073,6 +4091,42 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <!-- Left Column: Inputs -->
           <div class="lg:col-span-6 space-y-6">
+            <!-- Skill Folder Card (Task 2 UI) -->
+            <div class="bg-surface border border-default rounded-lg p-5 space-y-3 shadow-sm">
+              <h3 class="text-sm font-semibold text-slate-200 flex items-center justify-between">
+                <span class="flex items-center gap-2">
+                  <i data-lucide="folder-open" class="w-4 h-4 text-blue-400"></i>
+                  <span>当前 Skill 文件夹</span>
+                </span>
+              </h3>
+              <div class="flex items-center gap-2">
+                <input type="text" id="skill-folder-path-input" placeholder="输入或粘贴 Skill 文件夹路径，如: C:\Users\Zenith\Desktop\Skill" class="flex-1 bg-overlay border border-default rounded px-3 py-2 text-xs font-mono text-slate-200 outline-none focus:border-[var(--accent-blue)]">
+                <button onclick="saveSkillFolderPath()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded text-xs font-semibold shrink-0 btn-press">保存路径</button>
+              </div>
+              <div class="pt-2 border-t border-subtle space-y-1">
+                <span class="text-[11px] text-slate-400 font-semibold">已识别的 Skill 文件（保存后自动列出）：</span>
+                <ul id="skill-files-list" class="list-disc pl-5 text-xs font-mono text-slate-300 space-y-0.5 max-h-28 overflow-y-auto">
+                  <li class="text-slate-500 italic">暂无识别到的文件</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Article Topic & Extra Instruction Card (Task 3 UI) -->
+            <div class="bg-surface border border-default rounded-lg p-5 space-y-3 shadow-sm">
+              <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2 mb-2">
+                <i data-lucide="edit-3" class="w-4 h-4 text-amber-400"></i>
+                <span>写作要求设定</span>
+              </h3>
+              <div>
+                <label class="text-xs font-semibold text-slate-300 block mb-1">文章主题 / 标题：</label>
+                <input type="text" id="article-topic-input" placeholder="例如：2026年大模型Agent范式转移趋势研究" class="w-full bg-overlay border border-default rounded px-3 py-2 text-xs text-slate-200 outline-none focus:border-[var(--accent-blue)]">
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-300 block mb-1">补充要求（可选）：</label>
+                <textarea id="article-instruction-input" placeholder="例如：重点强调多智能体协同机制，字数约1500字..." class="w-full h-20 bg-overlay border border-default rounded p-3 text-xs text-slate-300 outline-none focus:border-[var(--accent-blue)] resize-y"></textarea>
+              </div>
+            </div>
+
             <!-- Source Selection Card -->
             <div class="bg-surface border border-default rounded-lg p-5 space-y-4 shadow-sm">
               <div class="flex items-center justify-between">
@@ -4117,9 +4171,9 @@
             </div>
 
             <!-- Action Button -->
-            <button id="tweet-generate-btn" onclick="generateTweet()" class="w-full py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md font-semibold text-sm btn-press transition-all flex items-center justify-center gap-1.5 shadow-lg">
-              <i data-lucide="sparkles" class="w-4 h-4"></i>
-              <span>生成推文稿</span>
+            <button id="tweet-generate-btn" onclick="writeArticleWithSkill()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md font-semibold text-sm btn-press transition-all flex items-center justify-center gap-1.5 shadow-lg">
+              <i data-lucide="edit-3" class="w-4 h-4"></i>
+              <span>✍️ 开始写文章</span>
             </button>
           </div>
 
@@ -4207,7 +4261,16 @@
 
               <!-- 文本输入 -->
               <div id="dedup-input-text" class="space-y-2">
-                <textarea id="dedup-textarea" oninput="dedupUpdateCharCount()" placeholder="在此粘贴需要去AIGC处理的文本内容..." class="w-full bg-overlay border border-default rounded-lg p-4 text-xs text-slate-300 outline-none focus:border-[var(--accent-blue)] min-h-[220px] resize-y leading-relaxed font-sans"></textarea>
+                <div class="space-y-1.5 mb-2">
+                  <label class="text-xs font-semibold text-slate-300 flex items-center justify-between">
+                    <span>或从去重库选择：</span>
+                    <button type="button" onclick="loadDedupOptionsForHumanize()" class="text-[11px] text-blue-400 hover:underline">刷新列表</button>
+                  </label>
+                  <select id="humanize-dedup-select" onchange="onDedupSelectArticle(this)" class="w-full bg-overlay border border-default rounded-lg px-3 py-2 text-xs text-slate-200 outline-none focus:border-[var(--accent-blue)]">
+                    <option value="">-- 请选择去重库中的文章 --</option>
+                  </select>
+                </div>
+                <textarea id="dedup-textarea" oninput="dedupUpdateCharCount()" placeholder="在此粘贴需要去AIGC处理的文本内容..." class="w-full bg-overlay border border-default rounded-lg p-4 text-xs text-slate-300 outline-none focus:border-[var(--accent-blue)] min-h-[200px] resize-y leading-relaxed font-sans"></textarea>
                 <div class="text-right text-[10px] text-slate-500 font-mono">
                   <span id="dedup-char-count">0</span> 字符
                 </div>
@@ -4251,9 +4314,9 @@
             </div>
 
             <!-- 执行按钮 -->
-            <button id="dedup-run-btn" onclick="dedupRun()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:pointer-events-none text-slate-100 rounded-md text-xs font-semibold shadow-lg shadow-blue-900/20 btn-press transition-all flex items-center justify-center gap-1.5">
-              <i data-lucide="play" class="w-4 h-4"></i>
-              <span>开始去重处理</span>
+            <button id="dedup-run-btn" onclick="runHumanizeText()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:pointer-events-none text-slate-100 rounded-md text-xs font-semibold shadow-lg shadow-blue-900/20 btn-press transition-all flex items-center justify-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>🔄 开始降 AIGC</span>
             </button>
             <div id="dedup-progress" class="hidden mt-2 px-3 py-2 rounded-md bg-blue-500/[0.06] border border-blue-500/20 text-xs text-slate-400"></div>
           </div>
@@ -4939,17 +5002,24 @@
       const dot = document.getElementById('service-status-dot');
       const text = document.getElementById('service-status-text');
       const stopBtn = document.getElementById('stop-server-btn');
+      const errBanner = document.getElementById('service-error-banner');
 
       if (state) {
-        dot.className = 'w-2 h-2 rounded-full bg-[var(--accent-green)] shadow-[0_0_8px_var(--accent-green)] animate-pulse';
-        text.className = 'text-xs font-semibold text-[var(--accent-green)] nav-item-label';
-        text.innerHTML = '服务在线 <span class="text-slate-500 font-normal">:8765</span>';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-[var(--accent-green)] shadow-[0_0_8px_var(--accent-green)] animate-pulse';
+        if (text) {
+          text.className = 'text-xs font-semibold text-[var(--accent-green)] nav-item-label';
+          text.innerHTML = '服务在线';
+        }
         if (stopBtn) stopBtn.classList.remove('hidden');
+        if (errBanner) errBanner.classList.add('hidden');
       } else {
-        dot.className = 'w-2 h-2 rounded-full bg-[var(--accent-red)] shadow-[0_0_8px_var(--accent-red)]';
-        text.className = 'text-xs font-semibold text-[var(--accent-red)] nav-item-label';
-        text.innerHTML = '服务离线 <span class="text-slate-500 font-normal">运行 agent.py</span>';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-[var(--accent-red)] shadow-[0_0_8px_var(--accent-red)]';
+        if (text) {
+          text.className = 'text-xs font-semibold text-[var(--accent-red)] nav-item-label';
+          text.innerHTML = '服务离线';
+        }
         if (stopBtn) stopBtn.classList.add('hidden');
+        if (errBanner) errBanner.classList.remove('hidden');
       }
     }
 
@@ -5241,8 +5311,47 @@
       return null;  // 超时
     }
 
+    let currentActiveRunId = null;
+
+    async function cancelCurrentRun() {
+      if (!currentActiveRunId) {
+        showToast("暂无正在执行的任务", "warning");
+        return;
+      }
+      const cancelBtn = document.getElementById('cancel-run-btn');
+      if (cancelBtn) {
+        cancelBtn.disabled = true;
+        cancelBtn.textContent = "已取消";
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/run/${currentActiveRunId}/cancel`, { method: 'POST' });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        showToast("已发起取消请求，后台任务将在下一个检查点退出", "info");
+      } catch (err) {
+        showToast("取消失败: " + err.message, "error");
+      }
+    }
+
+    async function confirmClearDedupAll() {
+      if (!confirm("确认清空全部去重记录？此操作不可撤销")) {
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/dedup/clear`, { method: 'POST' });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        closeClearDedupModal();
+        showToast(`✅ 已成功清空 ${data.cleared || 0} 条去重记录`, "success");
+        await fetchDedup(1);
+        await loadDedupOptionsForHumanize();
+      } catch (err) {
+        showToast("❌ 清空去重库失败: " + err.message, "error");
+      }
+    }
+
     async function triggerRun() {
       const btn = document.getElementById('run-now-btn');
+      const cancelBtn = document.getElementById('cancel-run-btn');
       const spinner = document.getElementById('overview-refresh-spinner');
       const statusTextEl = document.getElementById('overview-status-text');
       const summaryEl = document.getElementById('overview-last-run-summary');
@@ -5252,11 +5361,17 @@
         btn.classList.add('opacity-50', 'pointer-events-none');
         btn.innerHTML = `<svg class="animate-spin w-4 h-4 mr-1 inline" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path></svg> 爬取中...`;
       }
+      if (cancelBtn) {
+        cancelBtn.classList.remove('hidden');
+        cancelBtn.disabled = false;
+        cancelBtn.textContent = '⛔ 取消';
+      }
       if (spinner) spinRefreshIcon(spinner);
 
       try {
         const res = await ApiService.startRun();
         const runId = res.run_id;
+        currentActiveRunId = runId;
         showToast(`⏳ 任务已启动 (${runId})，正在后台爬取与AI处理...`, 'info');
 
         const pollInterval = setInterval(async () => {
@@ -5268,21 +5383,28 @@
               statusTextEl.className = 'text-2xl font-bold tracking-tight text-amber-300 animate-pulse';
             }
 
-            if (st.status === 'done') {
+            if (st.status === 'done' || st.status === 'cancelled') {
               clearInterval(pollInterval);
+              currentActiveRunId = null;
               if (btn) {
                 btn.disabled = false;
                 btn.classList.remove('opacity-50', 'pointer-events-none');
                 btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i><span>立即运行</span>`;
               }
+              if (cancelBtn) cancelBtn.classList.add('hidden');
               if (statusTextEl) {
-                statusTextEl.innerHTML = `✅ 爬取完成：共 ${st.fetched_count} 篇 → AI筛选后 ${st.filtered_count} 篇 (T1:${st.t1_count} / T2:${st.t2_count})`;
-                statusTextEl.className = 'text-xl font-bold text-emerald-400';
+                if (st.status === 'cancelled') {
+                  statusTextEl.innerHTML = `⛔ 任务已被取消`;
+                  statusTextEl.className = 'text-xl font-bold text-amber-400';
+                } else {
+                  statusTextEl.innerHTML = `✅ 爬取完成：共 ${st.fetched_count} 篇 → AI筛选后 ${st.filtered_count} 篇 (T1:${st.t1_count} / T2:${st.t2_count})`;
+                  statusTextEl.className = 'text-xl font-bold text-emerald-400';
+                }
               }
               if (summaryEl) {
                 summaryEl.textContent = `消耗 ${st.token_used ? st.token_used.toLocaleString() : 0} tokens | 推送完毕`;
               }
-              showToast(`✅ 爬取并处理完成！筛选得出 ${st.filtered_count} 篇文章`, 'success');
+              showToast(st.status === 'cancelled' ? '⛔ 运行已被取消' : `✅ 爬取并处理完成！筛选得出 ${st.filtered_count} 篇文章`, st.status === 'cancelled' ? 'info' : 'success');
 
               await fetchDashboardStats();
               await fetchHistory();
@@ -5291,11 +5413,13 @@
 
             } else if (st.status === 'failed') {
               clearInterval(pollInterval);
+              currentActiveRunId = null;
               if (btn) {
                 btn.disabled = false;
                 btn.classList.remove('opacity-50', 'pointer-events-none');
                 btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i><span>立即运行</span>`;
               }
+              if (cancelBtn) cancelBtn.classList.add('hidden');
               if (statusTextEl) {
                 statusTextEl.innerHTML = `❌ 运行失败，请查看日志`;
                 statusTextEl.className = 'text-2xl font-bold text-red-400';
@@ -6299,13 +6423,16 @@
 
       dedupPage = page;
       const pageSize = dedupLimit;
+      const container = document.getElementById('dedup-list-container');
+      if (container) container.innerHTML = '<div class="text-center py-12 text-slate-500 font-sans">加载中…</div>';
+
       try {
         const response = await fetch(`${API_BASE}/dedup?page=${page}&page_size=${pageSize}`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
 
-        dedupList = data.records || [];
-        dedupTotal = data.total || 0;
+        dedupList = Array.isArray(data) ? data : (data.records || []);
+        dedupTotal = Array.isArray(data) ? data.length : (data.total || dedupList.length);
 
         document.getElementById('dedup-total-count').textContent = dedupTotal;
 
@@ -6315,8 +6442,9 @@
         dedupList.forEach(r => {
           if (r.tier === 'T1') t1++;
           else if (r.tier === 'T2') t2++;
-          if (r.pushed_at) {
-            const d = new Date(r.pushed_at);
+          const tStr = r.added_at || r.pushed_at;
+          if (tStr) {
+            const d = new Date(tStr);
             if (!latest || d > latest) latest = d;
           }
         });
@@ -6325,19 +6453,16 @@
         if (latest && !isNaN(latest.getTime())) {
           const pad = (n) => String(n).padStart(2, '0');
           latestStr = `${latest.getFullYear()}-${pad(latest.getMonth()+1)}-${pad(latest.getDate())} ${pad(latest.getHours())}:${pad(latest.getMinutes())}`;
-        } else if (dedupList.length > 0 && dedupList[0].pushed_at) {
-          latestStr = formatDateTimeShort(dedupList[0].pushed_at);
         }
 
         document.getElementById('dedup-t1-count').textContent = t1;
         document.getElementById('dedup-t2-count').textContent = t2;
         document.getElementById('dedup-latest-time').textContent = latestStr;
 
-        const container = document.getElementById('dedup-list-container');
         container.innerHTML = '';
 
         if (dedupList.length === 0) {
-          container.innerHTML = `<div class="text-center py-12 text-slate-500">去重库是空的，下次运行将重新评估所有文章</div>`;
+          container.innerHTML = `<div class="text-center py-12 text-slate-500 font-sans">去重库为空</div>`;
         } else {
           dedupList.forEach((record, index) => {
             const row = document.createElement('div');
@@ -7716,6 +7841,349 @@
       }
     }
 
+    // ═══════════════════════════════════════════
+    //  第 4 轮新增 JS 函数：保存配置 + Skill 写文章 + 降 AIGC
+    // ═══════════════════════════════════════════
+
+    // --- Task 1: 保存配置 ---
+    async function saveFeedsConfig() {
+      const btn = document.getElementById('btn-save-feeds');
+      const btnText = document.getElementById('btn-save-feeds-text');
+      if (btn) btn.disabled = true;
+
+      try {
+        const feeds = [];
+        const rows = document.querySelectorAll('#feeds-list-container .feed-row-item');
+        rows.forEach(row => {
+          const name = row.dataset.feedName;
+          const type = row.dataset.feedType;
+          const url = row.dataset.feedUrl;
+          const route = row.dataset.feedRoute;
+          const desc = row.dataset.feedDesc;
+          const isEnabled = row.querySelector('.toggle')?.classList.contains('on');
+
+          const feedObj = { name, type, enabled: isEnabled !== false, description: desc };
+          if (type === 'rsshub' || route) feedObj.route = route || url;
+          else feedObj.url = url;
+          feeds.push(feedObj);
+        });
+
+        const res = await fetch(`${API_BASE}/api/feeds/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ feeds })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+        showToast('✅ 已保存', 'success');
+        if (btnText) {
+          btnText.textContent = '✅ 已保存';
+          setTimeout(() => btnText.textContent = '保存信源配置', 2000);
+        }
+      } catch (err) {
+        showToast('❌ 保存失败，请重试', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function saveFilterConfig() {
+      const btn = document.getElementById('btn-save-filter');
+      if (btn) btn.disabled = true;
+
+      try {
+        const interest = document.getElementById('filter-form-interest')?.value.trim() || '';
+        const excludeStr = document.getElementById('filter-form-exclude')?.value.trim() || '';
+        const exclude = excludeStr ? excludeStr.split(/[,，]/).map(s => s.trim()).filter(Boolean) : [];
+        const customT1 = document.getElementById('filter-form-t1')?.value.trim() || '';
+        const customT2 = document.getElementById('filter-form-t2')?.value.trim() || '';
+        const ageHours = parseInt(document.getElementById('filter-form-age-hours')?.value) || 24;
+        const allowNoTime = document.getElementById('filter-form-allow-no-time-toggle')?.classList.contains('on') || false;
+
+        const payload = {
+          interest_focus: interest,
+          exclude_rules: exclude,
+          custom_t1_rule: customT1,
+          custom_t2_rule: customT2,
+          time_range_hours: ageHours,
+          allow_no_time_articles: allowNoTime
+        };
+
+        const res = await fetch(`${API_BASE}/api/filter-config/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+        showToast('✅ 已保存', 'success');
+      } catch (err) {
+        showToast('❌ 保存失败，请重试', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function saveWxPusherConfig() {
+      const btn = document.getElementById('btn-save-wxpusher');
+      if (btn) btn.disabled = true;
+
+      try {
+        const enabled = document.getElementById('settings-wxpusher-toggle')?.classList.contains('on') || false;
+        const appToken = document.getElementById('settings-wx-token')?.value.trim() || '';
+        const uid = document.getElementById('settings-wx-uid')?.value.trim() || '';
+
+        const payload = {
+          wxpusher: {
+            enabled: enabled,
+            config: {
+              app_token: appToken,
+              uid: uid
+            }
+          }
+        };
+
+        const res = await fetch(`${API_BASE}/api/channels-config/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+        showToast('✅ 已保存', 'success');
+      } catch (err) {
+        showToast('❌ 保存失败，请重试', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // --- Task 2 & 3: Skill 路径 & 写文章 ---
+    async function fetchSkillPath() {
+      try {
+        const res = await fetch(`${API_BASE}/api/skill/path`);
+        if (!res.ok) return;
+        const data = await res.json();
+        
+        const input = document.getElementById('skill-folder-path-input');
+        if (input && data.path) input.value = data.path;
+
+        renderSkillFilesList(data.files || []);
+        
+        const badge = document.getElementById('tweet-skill-badge');
+        if (badge) {
+          if (data.path && data.files && data.files.length > 0) {
+            badge.textContent = `Skill已生效 (${data.files.length}文件)`;
+            badge.className = 'text-xs font-normal px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+          } else {
+            badge.textContent = '⚠ Skill 未配置';
+            badge.className = 'text-xs font-normal px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20';
+          }
+        }
+      } catch (err) {
+        console.warn('获取 Skill 路径失败:', err);
+      }
+    }
+
+    function renderSkillFilesList(files) {
+      const listEl = document.getElementById('skill-files-list');
+      if (!listEl) return;
+      if (!files || files.length === 0) {
+        listEl.innerHTML = '<li class="text-slate-500 italic">暂无识别到的文件</li>';
+        return;
+      }
+      listEl.innerHTML = files.map(f => `<li class="text-blue-300 font-mono">· ${escapeHtml(f)}</li>`).join('');
+    }
+
+    async function saveSkillFolderPath() {
+      const input = document.getElementById('skill-folder-path-input');
+      const path = input?.value.trim();
+      if (!path) {
+        showToast('请先输入 Skill 文件夹路径', 'warning');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/api/skill/path/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: path })
+        });
+        const data = await res.json();
+
+        if (data.ok) {
+          showToast('✅ Skill 路径保存成功', 'success');
+          renderSkillFilesList(data.files || []);
+          const badge = document.getElementById('tweet-skill-badge');
+          if (badge) {
+            badge.textContent = `Skill已生效 (${(data.files||[]).length}文件)`;
+            badge.className = 'text-xs font-normal px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+          }
+        } else {
+          showToast('❌ ' + (data.error || '路径不存在，请检查输入'), 'error');
+        }
+      } catch (err) {
+        showToast('❌ 保存失败: ' + err.message, 'error');
+      }
+    }
+
+    async function writeArticleWithSkill() {
+      const pathInput = document.getElementById('skill-folder-path-input');
+      if (!pathInput || !pathInput.value.trim()) {
+        showToast('请先设置 Skill 文件夹路径', 'warning');
+        return;
+      }
+
+      const topic = document.getElementById('article-topic-input')?.value.trim() || document.getElementById('tweet-search-input')?.value.trim() || 'AI Agent 最佳实践与架构探索';
+      const instruction = document.getElementById('article-instruction-input')?.value.trim() || '';
+      const urls = document.getElementById('tweet-manual-urls')?.value.trim() ? document.getElementById('tweet-manual-urls').value.trim().split('\n').filter(Boolean) : [];
+
+      const btn = document.getElementById('tweet-generate-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<svg class="animate-spin w-4 h-4 mr-1 inline" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path></svg> ✍️ 文章生成中...`;
+      }
+
+      const emptyState = document.getElementById('tweet-empty-state');
+      const loadingState = document.getElementById('tweet-loading-state');
+      const resultBody = document.getElementById('tweet-result-body');
+      const copyBtn = document.getElementById('tweet-copy-btn');
+      const tokenInfo = document.getElementById('tweet-token-info');
+
+      if (emptyState) emptyState.classList.add('hidden');
+      if (loadingState) loadingState.classList.remove('hidden');
+      if (resultBody) resultBody.classList.add('hidden');
+
+      try {
+        const res = await fetch(`${API_BASE}/api/skill/write`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            topic: topic,
+            extra_instruction: instruction,
+            reference_urls: urls
+          })
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(errData.detail || '生成失败');
+        }
+
+        const data = await res.json();
+
+        if (loadingState) loadingState.classList.add('hidden');
+        if (resultBody) {
+          resultBody.classList.remove('hidden');
+          resultBody.innerHTML = marked.parse(data.content || '');
+        }
+        if (copyBtn) copyBtn.classList.remove('hidden');
+        if (tokenInfo) {
+          tokenInfo.classList.remove('hidden');
+          tokenInfo.textContent = `本次消耗：${(data.token_used || 0).toLocaleString()} tokens`;
+        }
+        showToast('✅ 文章创作完成！', 'success');
+
+      } catch (err) {
+        showToast('❌ 生成失败: ' + err.message, 'error');
+        if (loadingState) loadingState.classList.add('hidden');
+        if (emptyState) emptyState.classList.remove('hidden');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="edit-3" class="w-4 h-4"></i><span>✍️ 开始写文章</span>`;
+        }
+        lucide.createIcons();
+      }
+    }
+
+    // --- Task 4: 降 AIGC 函数 ---
+    async function loadDedupOptionsForHumanize() {
+      const selectEl = document.getElementById('humanize-dedup-select');
+      if (!selectEl) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/dedup`);
+        if (!res.ok) return;
+        const list = await res.json();
+        const records = Array.isArray(list) ? list : (list.records || []);
+
+        selectEl.innerHTML = '<option value="">-- 请选择去重库中的文章 --</option>';
+        records.forEach((rec, idx) => {
+          const opt = document.createElement('option');
+          opt.value = idx;
+          opt.textContent = `${rec.title || rec.url} (${formatDateTimeShort(rec.added_at)})`;
+          opt.dataset.title = rec.title || '';
+          opt.dataset.url = rec.url || '';
+          selectEl.appendChild(opt);
+        });
+      } catch (err) {
+        console.warn('加载去重库下拉列表失败:', err);
+      }
+    }
+
+    function onDedupSelectArticle(selectEl) {
+      const opt = selectEl.options[selectEl.selectedIndex];
+      if (!opt || !opt.value) return;
+      const title = opt.dataset.title;
+      const url = opt.dataset.url;
+      const textarea = document.getElementById('dedup-textarea');
+      if (textarea) {
+        textarea.value = `【文章标题】${title}\n【原文链接】${url}`;
+        dedupUpdateCharCount();
+      }
+    }
+
+    async function runHumanizeText() {
+      const textarea = document.getElementById('dedup-textarea');
+      const text = textarea?.value.trim();
+      if (!text) {
+        showToast('请先输入或选择需处理的文本内容', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('dedup-run-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<svg class="animate-spin w-4 h-4 mr-1 inline" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path></svg> 🔄 降 AIGC 处理中...`;
+      }
+
+      const timeEl = document.getElementById('dedup-time');
+      const tabFinal = document.getElementById('tab-final');
+      const tabStep1 = document.getElementById('tab-step1');
+
+      try {
+        const res = await fetch(`${API_BASE}/api/humanize`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: text })
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({ detail: res.statusText }));
+          throw new Error(errData.detail || '处理失败');
+        }
+
+        const data = await res.json();
+        const methodLabel = data.method === 'humanize_lib' ? '工具库改写' : 'LLM 改写';
+
+        if (tabFinal) tabFinal.textContent = data.result || '';
+        if (tabStep1) tabStep1.textContent = `[处理方式: ${methodLabel}]\n\n${data.result || ''}`;
+        if (timeEl) timeEl.textContent = `处理方式：${methodLabel}`;
+
+        showToast('✅ 降 AIGC 处理完成', 'success');
+
+      } catch (err) {
+        showToast('❌ 处理失败: ' + err.message, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="refresh-cw" class="w-4 h-4"></i><span>🔄 开始降 AIGC</span>`;
+        }
+        lucide.createIcons();
+      }
+    }
+
     async function initDashboard() {
       console.log('🚀 初始化 Dashboard 数据全面联通...');
       await fetchDashboardStats();
@@ -7724,6 +8192,8 @@
       await fetchDedup(1);
       await fetchFeeds();
       await fetchFilterConfig();
+      await fetchSkillPath();
+      await loadDedupOptionsForHumanize();
     }
 
     // Global Initialization

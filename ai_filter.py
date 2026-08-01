@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import re
+import time
 
 # 在 import litellm 前设置环境变量，禁掉远程价格表抓取与 telemetry
 os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
@@ -36,12 +37,15 @@ def extract_json(text: str) -> dict | list | None:
 
 
 def call_llm(prompt: str, system_prompt: str, llm_cfg: dict) -> tuple[str, int]:
-    """同步调用 LLM，返回 (内容文本, 消耗token数)"""
+    """同步调用 LLM，返回 (内容文本, 消耗token数)，超时 120s，最多重试 2 次 (间隔 3s)"""
+    api_key = llm_cfg.get("api_key", "").strip()
+    if not api_key:
+        raise ValueError("LLM API Key 未配置，请在 .env 文件中配置 LLM_API_KEY")
+
     model_name = llm_cfg.get("model", "mimo-v2.5")
-    if not model_name.startswith("openai/"):
+    if not (model_name.startswith("openai/") or "/" in model_name):
         model_name = f"openai/{model_name}"
 
-    api_key = llm_cfg.get("api_key", "")
     api_base = llm_cfg.get("base_url", "")
 
     messages = [
@@ -49,6 +53,7 @@ def call_llm(prompt: str, system_prompt: str, llm_cfg: dict) -> tuple[str, int]:
         {"role": "user", "content": prompt},
     ]
 
+    last_err = None
     for attempt in range(2):
         try:
             response = litellm.completion(
@@ -57,7 +62,7 @@ def call_llm(prompt: str, system_prompt: str, llm_cfg: dict) -> tuple[str, int]:
                 api_base=api_base,
                 messages=messages,
                 temperature=0.2,
-                timeout=60,
+                timeout=120,
             )
             content = response.choices[0].message.content or ""
             usage = getattr(response, "usage", None)
@@ -68,20 +73,19 @@ def call_llm(prompt: str, system_prompt: str, llm_cfg: dict) -> tuple[str, int]:
                 )
             return content, token_used
         except Exception as e:
-            logger.warning(f"LLM 第 {attempt+1} 次调用异常: {e}")
-            if attempt == 1:
-                logger.error(f"LLM 重试后仍失败: {e}")
-                return "", 0
+            last_err = e
+            logger.warning(f"LLM 第 {attempt+1} 次调用异常 (超时 120s 限制): {e}")
+            if attempt == 0:
+                time.sleep(3)
 
-    return "", 0
+    raise RuntimeError(f"LLM 经过 2 次重试后依旧失败: {last_err}")
 
 
 async def run_ai_filter(articles: list[dict], run_id: str) -> list[dict]:
     """
     输入：文章列表（含 id/title/url/published_at/content_snippet）
     输出：经过筛选+分档+摘要的文章列表（每篇含 tier 和 summary）
-    同时更新数据库中对应 article 的 tier / summary 字段
-    同时更新 runs 表的 token_used / filtered_count / t1_count / t2_count
+    如发生不可修复的异常，引发异常由上层标记 run 状态为 failed
     """
     if not articles:
         database.update_run(run_id, token_used=0, filtered_count=0, t1_count=0, t2_count=0)
