@@ -1,107 +1,212 @@
 [
   {
-    "url": "https://openai.com/news/rss",
     "name": "OpenAI",
-    "description": "OpenAI official blog - GPT, DALL-E, and AI research",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "OpenAI 官方博客 — GPT、DALL-E 及 AI 研究",
+    "url": "https://openai.com/news/rss"
   },
   {
-    "url": "https://blog.google/technology/ai/rss/",
     "name": "Google AI Blog",
-    "description": "Google AI blog - Gemini, DeepMind, and AI research",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "Google AI 博客 — Gemini、DeepMind 及 AI 研究",
+    "url": "https://blog.google/technology/ai/rss/"
   },
   {
-    "url": "https://huggingface.co/blog/feed.xml",
     "name": "Hugging Face Blog",
-    "description": "Hugging Face blog - open source ML and AI models",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "Hugging Face 博客 — 开源 ML 与 AI 模型",
+    "url": "https://huggingface.co/blog/feed.xml"
   },
   {
-    "url": "http://arxiv.org/rss/cs.AI",
     "name": "arXiv cs.AI",
-    "description": "arXiv Artificial Intelligence papers - daily updates",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "arXiv 人工智能论文 — 每日更新",
+    "url": "http://arxiv.org/rss/cs.AI"
   },
   {
-    "url": "https://about.fb.com/news/feed/",
     "name": "Meta AI Newsroom",
-    "description": "Meta AI newsroom - LLaMA, FAIR research and AI developments",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "Meta AI 新闻室 — LLaMA、FAIR 研究与 AI 动态",
+    "url": "https://about.fb.com/news/feed/"
   },
   {
-    "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
     "name": "TechCrunch AI",
-    "description": "TechCrunch AI category - startup and industry news",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "TechCrunch AI 分类 — 创业与行业新闻",
+    "url": "https://techcrunch.com/category/artificial-intelligence/feed/"
   },
   {
-    "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
     "name": "The Verge AI",
-    "description": "The Verge AI section - consumer tech and AI coverage",
     "type": "atom",
-    "enabled": true
+    "enabled": false,
+    "description": "The Verge AI 板块 — 消费科技与 AI 报道",
+    "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
   },
   {
-    "url": "https://aws.amazon.com/blogs/machine-learning/feed/",
     "name": "AWS ML Blog",
-    "description": "AWS Machine Learning blog - cloud AI/ML services and tutorials",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "AWS 机器学习博客 — 云端 AI/ML 服务与教程",
+    "url": "https://aws.amazon.com/blogs/machine-learning/feed/"
   },
   {
-    "url": "https://blogs.nvidia.com/feed/",
     "name": "NVIDIA Blog",
-    "description": "NVIDIA blog - GPU computing, AI hardware and research",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "NVIDIA 博客 — GPU 计算、AI 硬件与研究",
+    "url": "https://blogs.nvidia.com/feed/"
   },
   {
-    "url": "https://venturebeat.com/category/ai/feed/",
     "name": "VentureBeat AI",
-    "description": "VentureBeat AI - enterprise AI and industry analysis",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "VentureBeat AI — 企业级 AI 与行业分析",
+    "url": "https://venturebeat.com/category/ai/feed/"
   },
   {
-    "url": "https://www.technologyreview.com/feed/",
     "name": "MIT Technology Review",
-    "description": "MIT Technology Review - AI research and technology policy",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "MIT Technology Review — AI 研究与科技政策",
+    "url": "https://www.technologyreview.com/feed/"
   },
   {
-    "url": "https://artificialintelligence-news.com/feed/",
     "name": "AI News",
-    "description": "AI News - enterprise AI, regulation and industry trends",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "AI News — 企业 AI、监管与行业趋势",
+    "url": "https://artificialintelligence-news.com/feed/"
   },
   {
-    "url": "https://bair.berkeley.edu/blog/feed.xml",
     "name": "BAIR Berkeley",
-    "description": "Berkeley AI Research blog - cutting-edge AI research",
     "type": "atom",
-    "enabled": true
+    "enabled": false,
+    "description": "Berkeley AI Research 博客 — 前沿 AI 研究",
+    "url": "https://bair.berkeley.edu/blog/feed.xml"
   },
   {
-    "url": "https://www.sciencedaily.com/rss/computers_math/artificial_intelligence.xml",
     "name": "ScienceDaily AI",
-    "description": "ScienceDaily AI - academic AI research discoveries",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "ScienceDaily AI — 学术 AI 研究发现",
+    "url": "https://www.sciencedaily.com/rss/computers_math/artificial_intelligence.xml"
   },
   {
-    "url": "https://feeds.arstechnica.com/arstechnica/technology-lab",
     "name": "Ars Technica Tech",
-    "description": "Ars Technica - tech industry, AI security and policy",
     "type": "rss",
-    "enabled": true
+    "enabled": false,
+    "description": "Ars Technica — 科技行业、AI 安全与政策",
+    "url": "https://feeds.arstechnica.com/arstechnica/technology-lab"
+  },
+  {
+    "name": "Variety",
+    "type": "rss",
+    "enabled": true,
+    "description": "Variety — 娱乐产业新闻、影视与音乐",
+    "url": "https://variety.com/feed/"
+  },
+  {
+    "name": "Billboard",
+    "type": "rss",
+    "enabled": true,
+    "description": "Billboard — 音乐排行榜、新闻与艺人动态",
+    "url": "https://www.billboard.com/feed/"
+  },
+  {
+    "name": "Hollywood Reporter",
+    "type": "rss",
+    "enabled": true,
+    "description": "Hollywood Reporter — 影视与娱乐产业",
+    "url": "https://www.hollywoodreporter.com/feed/"
+  },
+  {
+    "name": "Deadline",
+    "type": "rss",
+    "enabled": true,
+    "description": "Deadline — 好莱坞娱乐突发新闻",
+    "url": "https://deadline.com/feed/"
+  },
+  {
+    "name": "Page Six",
+    "type": "rss",
+    "enabled": true,
+    "description": "Page Six — 名人八卦与娱乐新闻",
+    "url": "https://pagesix.com/feed/"
+  },
+  {
+    "name": "Rolling Stone",
+    "type": "rss",
+    "enabled": true,
+    "description": "Rolling Stone 音乐 — 音乐新闻与评论",
+    "url": "https://www.rollingstone.com/music/music-news/feed/"
+  },
+  {
+    "name": "Us Weekly",
+    "type": "rss",
+    "enabled": true,
+    "description": "Us Weekly — 名人新闻与娱乐",
+    "url": "https://www.usmagazine.com/feed/"
+  },
+  {
+    "name": "Perez Hilton",
+    "type": "rss",
+    "enabled": true,
+    "description": "Perez Hilton — 名人八卦博客",
+    "url": "https://perezhilton.com/feed/"
+  },
+  {
+    "name": "E! Online",
+    "type": "rss",
+    "enabled": true,
+    "description": "E! Online — 娱乐与名人新闻",
+    "url": "https://www.eonline.com/feed"
+  },
+  {
+    "name": "NME",
+    "type": "rss",
+    "enabled": true,
+    "description": "NME — 音乐新闻、评论与专访",
+    "url": "https://www.nme.com/feed"
+  },
+  {
+    "name": "Stereogum",
+    "type": "rss",
+    "enabled": true,
+    "description": "Stereogum — 独立音乐新闻与评论",
+    "url": "https://www.stereogum.com/feed/"
+  },
+  {
+    "name": "Consequence",
+    "type": "rss",
+    "enabled": true,
+    "description": "Consequence — 音乐、影视与电视报道",
+    "url": "https://consequence.net/feed/"
+  },
+  {
+    "name": "SPIN",
+    "type": "rss",
+    "enabled": true,
+    "description": "SPIN 杂志 — 音乐新闻与专题",
+    "url": "https://www.spin.com/feed/"
+  },
+  {
+    "name": "BuzzFeed Entertainment",
+    "type": "rss",
+    "enabled": true,
+    "description": "BuzzFeed 娱乐 — 流行文化与名人新闻",
+    "url": "https://www.buzzfeed.com/entertainment.xml"
+  },
+  {
+    "name": "IndieWire",
+    "type": "rss",
+    "enabled": true,
+    "description": "IndieWire — 独立影视与行业新闻",
+    "url": "https://www.indiewire.com/feed/"
   }
 ]

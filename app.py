@@ -449,6 +449,72 @@ def save_feeds_config(payload: dict | list = Body(...)):
     return {"ok": True}
 
 
+FEED_GROUPS_FILE = os.path.join(BASE_DIR, "feed_groups.json")
+
+
+def _load_feed_groups() -> list:
+    """从 feed_groups.json 加载信源组列表"""
+    if os.path.exists(FEED_GROUPS_FILE):
+        try:
+            with open(FEED_GROUPS_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return []
+
+
+def _save_feed_groups(groups: list):
+    """保存信源组列表到 feed_groups.json"""
+    with open(FEED_GROUPS_FILE, "w", encoding="utf-8") as f:
+        json.dump(groups, f, ensure_ascii=False, indent=2)
+
+
+@app.get("/api/feed-groups")
+def get_feed_groups():
+    """返回所有已保存的信源组"""
+    return {"groups": _load_feed_groups()}
+
+
+@app.post("/api/feed-groups/save")
+def save_feed_group(payload: dict = Body(...)):
+    """保存或更新一个信源组（按 name 去重）"""
+    group_name = payload.get("name", "").strip()
+    if not group_name:
+        raise HTTPException(status_code=400, detail="信源组名称不能为空")
+    feeds_state = payload.get("feeds", [])
+    if not isinstance(feeds_state, list):
+        raise HTTPException(status_code=400, detail="feeds 字段必须是数组")
+
+    new_group = {
+        "name": group_name,
+        "feeds": feeds_state,
+        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+    groups = _load_feed_groups()
+    # 按名称去重更新
+    found = False
+    for i, g in enumerate(groups):
+        if g.get("name") == group_name:
+            groups[i] = new_group
+            found = True
+            break
+    if not found:
+        groups.append(new_group)
+
+    _save_feed_groups(groups)
+    return {"ok": True, "groups": groups}
+
+
+@app.delete("/api/feed-groups/{group_name}")
+def delete_feed_group(group_name: str):
+    """删除一个信源组"""
+    groups = _load_feed_groups()
+    groups = [g for g in groups if g.get("name") != group_name]
+    _save_feed_groups(groups)
+    return {"ok": True, "groups": groups}
+
+
 @app.post("/api/filter-config/save")
 def save_filter_config(payload: dict = Body(...)):
     """保存筛选偏好配置到 filter_config.json"""

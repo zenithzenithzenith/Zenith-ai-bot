@@ -1141,6 +1141,17 @@
         filter: blur(0);
       }
     }
+
+    @keyframes feedGroupSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
     .m3-enter {
       animation: m3-slide-in 0.5s var(--m3-ease-emphasized-decel) forwards;
       opacity: 0;
@@ -3552,10 +3563,34 @@
             <h2 class="text-base font-semibold" style="color: var(--text-primary)">信源管理</h2>
             <p class="text-xs text-slate-400">配置爬虫抓取的权威极客渠道，自动热加载生效</p>
           </div>
-          <button id="btn-toggle-add-feed" onclick="toggleAddFeedForm(true)" class="flex items-center gap-1.5 px-3 py-1.5 bg-[#1B6FFF] hover:bg-[#3D8BFF] text-white rounded font-semibold transition-all text-xs">
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            添加信源
-          </button>
+          <div class="flex items-center gap-2">
+            <!-- 信源组下拉 -->
+            <div class="relative" id="feed-group-dropdown-wrapper">
+              <button id="btn-toggle-feed-group" onclick="toggleFeedGroupDropdown()" class="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--bg-overlay)] hover:bg-[var(--border-default)] text-[var(--text-primary)] rounded font-semibold transition-all text-xs border border-[var(--border-default)]">
+                <i data-lucide="folder" class="w-3.5 h-3.5"></i>
+                信源组
+                <i data-lucide="chevron-down" class="w-3 h-3 ml-0.5 transition-transform duration-300" id="feed-group-chevron"></i>
+              </button>
+              <div id="feed-group-dropdown" class="hidden absolute right-0 top-full mt-2 w-64 bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl shadow-xl shadow-blue-900/8 z-50 overflow-hidden" style="animation: feedGroupSlideIn 320ms cubic-bezier(0.16,1,0.3,1) both;">
+                <!-- 保存新组区域 -->
+                <div class="p-3 border-b border-[var(--border-subtle)]">
+                  <label class="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5 block font-semibold">储存当前信源状态为组</label>
+                  <div class="flex gap-1.5">
+                    <input type="text" id="feed-group-name-input" placeholder="输入组名…" class="flex-1 bg-[var(--bg-overlay)] border border-[var(--border-default)] rounded px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] transition-all placeholder:text-slate-400">
+                    <button onclick="saveFeedGroup()" class="px-3 py-1.5 bg-[#1B6FFF] hover:bg-[#3D8BFF] text-white rounded text-xs font-semibold transition-colors shrink-0">储存</button>
+                  </div>
+                </div>
+                <!-- 已保存组列表 -->
+                <div id="feed-group-list" class="max-h-60 overflow-y-auto">
+                  <div class="text-center py-6 text-slate-400 text-xs">暂无保存的信源组</div>
+                </div>
+              </div>
+            </div>
+            <button id="btn-toggle-add-feed" onclick="toggleAddFeedForm(true)" class="flex items-center gap-1.5 px-3 py-1.5 bg-[#1B6FFF] hover:bg-[#3D8BFF] text-white rounded font-semibold transition-all text-xs">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              添加信源
+            </button>
+          </div>
         </div>
 
         <!-- Add Feed Form (Inline Form) -->
@@ -7919,6 +7954,167 @@
         showToast('❌ 保存失败，请重试', 'error');
       } finally {
         if (btn) btn.disabled = false;
+      }
+    }
+
+    // ═══════════════════════════════════════════
+    //  信源组管理 JS 函数
+    // ═══════════════════════════════════════════
+
+    let _feedGroupDropdownOpen = false;
+
+    function toggleFeedGroupDropdown() {
+      const dropdown = document.getElementById('feed-group-dropdown');
+      const chevron = document.getElementById('feed-group-chevron');
+      _feedGroupDropdownOpen = !_feedGroupDropdownOpen;
+      if (_feedGroupDropdownOpen) {
+        dropdown.classList.remove('hidden');
+        if (chevron) chevron.style.transform = 'rotate(180deg)';
+        loadFeedGroups();
+      } else {
+        dropdown.classList.add('hidden');
+        if (chevron) chevron.style.transform = '';
+      }
+    }
+
+    // 点击页面其他区域自动关闭下拉
+    document.addEventListener('click', function(e) {
+      const wrapper = document.getElementById('feed-group-dropdown-wrapper');
+      if (_feedGroupDropdownOpen && wrapper && !wrapper.contains(e.target)) {
+        _feedGroupDropdownOpen = false;
+        const dropdown = document.getElementById('feed-group-dropdown');
+        const chevron = document.getElementById('feed-group-chevron');
+        if (dropdown) dropdown.classList.add('hidden');
+        if (chevron) chevron.style.transform = '';
+      }
+    });
+
+    async function loadFeedGroups() {
+      const listEl = document.getElementById('feed-group-list');
+      if (!listEl) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/feed-groups`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const groups = data.groups || [];
+
+        if (groups.length === 0) {
+          listEl.innerHTML = '<div class="text-center py-6 text-slate-600 text-xs">暂无保存的信源组</div>';
+          return;
+        }
+
+        listEl.innerHTML = groups.map(g => {
+          const feedCount = (g.feeds || []).length;
+          const enabledCount = (g.feeds || []).filter(f => f.enabled).length;
+          const updatedAt = g.updated_at || '';
+          return `
+            <div class="flex items-center justify-between px-3 py-2.5 hover:bg-[var(--bg-overlay)] transition-colors duration-200 cursor-pointer group" onclick="applyFeedGroup('${g.name.replace(/'/g, "\\'")}')">
+              <div class="flex-1 min-w-0">
+                <div class="text-sm text-[var(--text-primary)] font-medium truncate">${g.name}</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">${enabledCount}/${feedCount} 启用${updatedAt ? ' · ' + updatedAt : ''}</div>
+              </div>
+              <button onclick="event.stopPropagation(); deleteFeedGroup('${g.name.replace(/'/g, "\\'")}')" class="text-slate-400 hover:text-red-400 p-1 transition-colors opacity-0 group-hover:opacity-100" title="删除此组">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        lucide.createIcons();
+      } catch (err) {
+        listEl.innerHTML = '<div class="text-center py-4 text-red-400 text-xs">加载失败</div>';
+      }
+    }
+
+    async function saveFeedGroup() {
+      const input = document.getElementById('feed-group-name-input');
+      const name = (input?.value || '').trim();
+      if (!name) {
+        showToast('请输入信源组名称', 'error');
+        return;
+      }
+
+      // 收集当前所有信源的启用/禁用状态
+      const feeds = [];
+      const rows = document.querySelectorAll('#feeds-list-container .feed-row-item');
+      rows.forEach(row => {
+        const feedName = row.dataset.feedName;
+        const isEnabled = row.querySelector('.toggle')?.classList.contains('on');
+        feeds.push({ name: feedName, enabled: isEnabled !== false });
+      });
+
+      try {
+        const res = await fetch(`${API_BASE}/api/feed-groups/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, feeds })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        showToast('信源组「' + name + '」已保存', 'success');
+        input.value = '';
+        loadFeedGroups();
+      } catch (err) {
+        showToast('保存信源组失败: ' + err.message, 'error');
+      }
+    }
+
+    async function applyFeedGroup(groupName) {
+      try {
+        const res = await fetch(`${API_BASE}/api/feed-groups`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const group = (data.groups || []).find(g => g.name === groupName);
+        if (!group) {
+          showToast('未找到信源组「' + groupName + '」', 'error');
+          return;
+        }
+
+        const groupFeeds = group.feeds || [];
+        const groupFeedMap = {};
+        groupFeeds.forEach(f => { groupFeedMap[f.name] = f.enabled; });
+
+        // 应用启用/禁用状态到当前信源列表
+        const rows = document.querySelectorAll('#feeds-list-container .feed-row-item');
+        rows.forEach(row => {
+          const feedName = row.dataset.feedName;
+          const toggleEl = row.querySelector('.toggle');
+          if (!toggleEl) return;
+
+          if (feedName in groupFeedMap) {
+            const shouldEnable = groupFeedMap[feedName];
+            if (shouldEnable) {
+              toggleEl.classList.add('on');
+              row.classList.remove('opacity-60');
+            } else {
+              toggleEl.classList.remove('on');
+              row.classList.add('opacity-60');
+            }
+          }
+        });
+
+        // 关闭下拉
+        _feedGroupDropdownOpen = false;
+        const dropdown = document.getElementById('feed-group-dropdown');
+        const chevron = document.getElementById('feed-group-chevron');
+        if (dropdown) dropdown.classList.add('hidden');
+        if (chevron) chevron.style.transform = '';
+
+        showToast('已切换到信源组「' + groupName + '」', 'success');
+      } catch (err) {
+        showToast('切换信源组失败: ' + err.message, 'error');
+      }
+    }
+
+    async function deleteFeedGroup(groupName) {
+      try {
+        const res = await fetch(`${API_BASE}/api/feed-groups/${encodeURIComponent(groupName)}`, {
+          method: 'DELETE'
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        showToast('信源组「' + groupName + '」已删除', 'success');
+        loadFeedGroups();
+      } catch (err) {
+        showToast('删除信源组失败: ' + err.message, 'error');
       }
     }
 

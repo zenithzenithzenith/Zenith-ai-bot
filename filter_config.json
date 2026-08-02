@@ -1,5 +1,11 @@
 {
-  "time_range_hours": 37,
-  "exclude_rules": [],
-  "http_proxy": "http://127.0.0.1:7890"
+  "time_range_hours": 24,
+  "exclude_rules": [
+    "广告"
+  ],
+  "http_proxy": "http://127.0.0.1:7890",
+  "interest_focus": "",
+  "custom_t1_rule": "",
+  "custom_t2_rule": "",
+  "allow_no_time_articles": false
 }

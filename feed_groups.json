@@ -1,0 +1,254 @@
+[
+  {
+    "name": "娱乐信源",
+    "feeds": [
+      {
+        "name": "OpenAI",
+        "enabled": false
+      },
+      {
+        "name": "Google AI Blog",
+        "enabled": false
+      },
+      {
+        "name": "Hugging Face Blog",
+        "enabled": false
+      },
+      {
+        "name": "arXiv cs.AI",
+        "enabled": false
+      },
+      {
+        "name": "Meta AI Newsroom",
+        "enabled": false
+      },
+      {
+        "name": "TechCrunch AI",
+        "enabled": false
+      },
+      {
+        "name": "The Verge AI",
+        "enabled": false
+      },
+      {
+        "name": "AWS ML Blog",
+        "enabled": false
+      },
+      {
+        "name": "NVIDIA Blog",
+        "enabled": false
+      },
+      {
+        "name": "VentureBeat AI",
+        "enabled": false
+      },
+      {
+        "name": "MIT Technology Review",
+        "enabled": false
+      },
+      {
+        "name": "AI News",
+        "enabled": false
+      },
+      {
+        "name": "BAIR Berkeley",
+        "enabled": false
+      },
+      {
+        "name": "ScienceDaily AI",
+        "enabled": false
+      },
+      {
+        "name": "Ars Technica Tech",
+        "enabled": false
+      },
+      {
+        "name": "Variety",
+        "enabled": true
+      },
+      {
+        "name": "Billboard",
+        "enabled": true
+      },
+      {
+        "name": "Hollywood Reporter",
+        "enabled": true
+      },
+      {
+        "name": "Deadline",
+        "enabled": true
+      },
+      {
+        "name": "Page Six",
+        "enabled": true
+      },
+      {
+        "name": "Rolling Stone",
+        "enabled": true
+      },
+      {
+        "name": "Us Weekly",
+        "enabled": true
+      },
+      {
+        "name": "Perez Hilton",
+        "enabled": true
+      },
+      {
+        "name": "E! Online",
+        "enabled": true
+      },
+      {
+        "name": "NME",
+        "enabled": true
+      },
+      {
+        "name": "Stereogum",
+        "enabled": true
+      },
+      {
+        "name": "Consequence",
+        "enabled": true
+      },
+      {
+        "name": "SPIN",
+        "enabled": true
+      },
+      {
+        "name": "BuzzFeed Entertainment",
+        "enabled": true
+      },
+      {
+        "name": "IndieWire",
+        "enabled": true
+      }
+    ],
+    "updated_at": "2026-08-02 23:07:39"
+  },
+  {
+    "name": "AI信源",
+    "feeds": [
+      {
+        "name": "OpenAI",
+        "enabled": true
+      },
+      {
+        "name": "Google AI Blog",
+        "enabled": true
+      },
+      {
+        "name": "Hugging Face Blog",
+        "enabled": true
+      },
+      {
+        "name": "arXiv cs.AI",
+        "enabled": true
+      },
+      {
+        "name": "Meta AI Newsroom",
+        "enabled": true
+      },
+      {
+        "name": "TechCrunch AI",
+        "enabled": true
+      },
+      {
+        "name": "The Verge AI",
+        "enabled": true
+      },
+      {
+        "name": "AWS ML Blog",
+        "enabled": true
+      },
+      {
+        "name": "NVIDIA Blog",
+        "enabled": true
+      },
+      {
+        "name": "VentureBeat AI",
+        "enabled": true
+      },
+      {
+        "name": "MIT Technology Review",
+        "enabled": true
+      },
+      {
+        "name": "AI News",
+        "enabled": true
+      },
+      {
+        "name": "BAIR Berkeley",
+        "enabled": true
+      },
+      {
+        "name": "ScienceDaily AI",
+        "enabled": true
+      },
+      {
+        "name": "Ars Technica Tech",
+        "enabled": true
+      },
+      {
+        "name": "Variety",
+        "enabled": false
+      },
+      {
+        "name": "Billboard",
+        "enabled": false
+      },
+      {
+        "name": "Hollywood Reporter",
+        "enabled": false
+      },
+      {
+        "name": "Deadline",
+        "enabled": false
+      },
+      {
+        "name": "Page Six",
+        "enabled": false
+      },
+      {
+        "name": "Rolling Stone",
+        "enabled": false
+      },
+      {
+        "name": "Us Weekly",
+        "enabled": false
+      },
+      {
+        "name": "Perez Hilton",
+        "enabled": false
+      },
+      {
+        "name": "E! Online",
+        "enabled": false
+      },
+      {
+        "name": "NME",
+        "enabled": false
+      },
+      {
+        "name": "Stereogum",
+        "enabled": false
+      },
+      {
+        "name": "Consequence",
+        "enabled": false
+      },
+      {
+        "name": "SPIN",
+        "enabled": false
+      },
+      {
+        "name": "BuzzFeed Entertainment",
+        "enabled": false
+      },
+      {
+        "name": "IndieWire",
+        "enabled": false
+      }
+    ],
+    "updated_at": "2026-08-02 23:07:39"
+  }
+]
