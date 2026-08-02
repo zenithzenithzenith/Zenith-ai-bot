@@ -116,7 +116,8 @@ def fetch_single_source_sync(feed: dict, time_range_hours: int, proxy: str = Non
             return []
 
     entries = getattr(parsed_feed, "entries", [])
-    logger.info(f"信源 [{source_name}] 返回 {len(entries)} 条原始数据")
+    raw_entry_count = len(entries)
+    logger.info(f"信源 [{source_name}] 返回 {raw_entry_count} 条原始数据")
 
     now_utc = datetime.now(timezone.utc)
     articles = []
@@ -166,11 +167,11 @@ def fetch_single_source_sync(feed: dict, time_range_hours: int, proxy: str = Non
         })
 
     logger.info(f"信源 [{source_name}] 经过时间筛选与去重后剩余 {len(articles)} 篇文章")
-    return articles
+    return {"articles": articles, "raw_count": raw_entry_count}
 
 
-async def fetch_single_source_with_timeout(feed: dict, time_range_hours: int, proxy: str = None) -> list[dict]:
-    """带有 30s 超时防护的单信源异步抓取"""
+async def fetch_single_source_with_timeout(feed: dict, time_range_hours: int, proxy: str = None) -> dict:
+    """带有 30s 超时防护的单信源异步抓取，返回 {articles: [...], raw_count: N}"""
     source_name = feed.get("name", "Unknown Source")
     try:
         return await asyncio.wait_for(
@@ -179,10 +180,10 @@ async def fetch_single_source_with_timeout(feed: dict, time_range_hours: int, pr
         )
     except asyncio.TimeoutError:
         logger.warning(f"信源 [{source_name}] 抓取超过 30 秒限制，已超时跳过")
-        return []
+        return {"articles": [], "raw_count": 0}
     except Exception as e:
         logger.error(f"抓取信源 [{source_name}] 发生未捕获异常: {e}")
-        return []
+        return {"articles": [], "raw_count": 0}
 
 
 async def fetch_all_sources(feeds: list) -> list[dict]:
@@ -204,10 +205,12 @@ async def fetch_all_sources(feeds: list) -> list[dict]:
     results = await asyncio.gather(*tasks, return_exceptions=True)
 
     all_articles = []
+    total_raw_count = 0
     for res in results:
-        if isinstance(res, list):
-            all_articles.extend(res)
+        if isinstance(res, dict):
+            all_articles.extend(res.get("articles", []))
+            total_raw_count += res.get("raw_count", 0)
         elif isinstance(res, Exception):
             logger.error(f"抓取信源发生未捕获异常: {res}")
 
-    return all_articles
+    return {"articles": all_articles, "raw_count": total_raw_count}

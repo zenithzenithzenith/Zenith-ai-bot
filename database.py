@@ -22,6 +22,7 @@ def init_db():
             created_at TEXT,
             source_count INTEGER,
             fetched_count INTEGER,
+            raw_count INTEGER,
             filtered_count INTEGER,
             t1_count INTEGER,
             t2_count INTEGER,
@@ -29,6 +30,12 @@ def init_db():
             status TEXT
         )
         """)
+
+        # 迁移：为旧表补充 raw_count 列
+        try:
+            cursor.execute("ALTER TABLE runs ADD COLUMN raw_count INTEGER DEFAULT 0")
+        except Exception:
+            pass
 
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS articles (
@@ -66,6 +73,31 @@ def init_db():
             value TEXT
         )
         """)
+
+        # ── 一次性迁移：将旧记录中 tier 为 NULL 或空串的统一设为 'T2' ──
+        try:
+            cursor.execute("UPDATE dedup SET tier = 'T2' WHERE tier IS NULL OR tier = ''")
+            migrated = cursor.rowcount
+            if migrated > 0:
+                import logging
+                logging.getLogger("database").info(f"去重库迁移: {migrated} 条旧记录 tier NULL→'T2'")
+        except Exception:
+            pass
+
+        # ── 一次性迁移：从 articles 表同步正确的 tier 到 dedup 表（T1 升级 T2）──
+        try:
+            cursor.execute("""
+                UPDATE dedup SET tier = 'T1'
+                WHERE tier = 'T2'
+                AND url IN (SELECT url FROM articles WHERE tier = 'T1')
+            """)
+            upgraded = cursor.rowcount
+            if upgraded > 0:
+                import logging
+                logging.getLogger("database").info(f"去重库迁移: {upgraded} 条记录 T2→T1（从 articles 同步）")
+        except Exception:
+            pass
+
         conn.commit()
 
 
@@ -80,8 +112,8 @@ def create_run(run_id: str, source_count: int):
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-        INSERT INTO runs (id, created_at, source_count, fetched_count, filtered_count, t1_count, t2_count, token_used, status)
-        VALUES (?, ?, ?, 0, 0, 0, 0, 0, 'running')
+        INSERT INTO runs (id, created_at, source_count, fetched_count, raw_count, filtered_count, t1_count, t2_count, token_used, status)
+        VALUES (?, ?, ?, 0, 0, 0, 0, 0, 0, 'running')
         """, (run_id, created_at, source_count))
         conn.commit()
 
@@ -175,7 +207,8 @@ def is_duplicate(url: str) -> bool:
 
 
 def add_to_dedup(url: str, title: str, tier: str = None):
-    """加入去重库（使用 INSERT OR IGNORE 确保原子去重），包含 tier"""
+    """加入去重库（使用 INSERT OR IGNORE 确保原子去重），包含 tier
+    T1 可升级已存在的 T2 记录（T1 优先级高于 T2）"""
     url_hash = get_md5(url)
     added_at = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
@@ -184,8 +217,12 @@ def add_to_dedup(url: str, title: str, tier: str = None):
         INSERT OR IGNORE INTO dedup (url_hash, url, title, added_at, tier)
         VALUES (?, ?, ?, ?, ?)
         """, (url_hash, url, title, added_at, tier))
+        # T1 可以覆盖已有的 T2；T2 不覆盖 T1；任意 tier 覆盖 NULL/空串
         if tier:
-            cursor.execute("UPDATE dedup SET tier = ? WHERE (url_hash = ? OR url = ?) AND (tier IS NULL OR tier = '')", (tier, url_hash, url))
+            cursor.execute(
+                "UPDATE dedup SET tier = ? WHERE (url_hash = ? OR url = ?) AND (tier IS NULL OR tier = '' OR (tier = 'T2' AND ? = 'T1'))",
+                (tier, url_hash, url, tier)
+            )
         conn.commit()
 
 

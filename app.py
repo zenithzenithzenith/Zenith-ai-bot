@@ -95,8 +95,26 @@ def read_root():
 @app.get("/api/status")
 @app.get("/status")
 def get_status():
-    """返回服务状态"""
-    return {"status": "ok", "db_ready": True}
+    """返回服务状态，包含最后一次运行信息和运行中状态"""
+    result = {"status": "ok", "db_ready": True, "is_running": False, "last_run": None}
+    try:
+        all_runs = database.get_all_runs()
+        if all_runs:
+            latest = all_runs[0]
+            result["last_run"] = {
+                "run_id": latest.get("run_id", latest.get("id", "")),
+                "status": latest.get("status", ""),
+                "raw_count": latest.get("raw_count", 0),
+                "fetched_count": latest.get("fetched_count", 0),
+                "filtered_count": latest.get("filtered_count", 0),
+                "t1_count": latest.get("t1_count", 0),
+                "t2_count": latest.get("t2_count", 0),
+                "token_used": latest.get("token_used", 0),
+            }
+            result["is_running"] = latest.get("status") == "running"
+    except Exception as e:
+        logger.warning(f"获取运行状态失败: {e}")
+    return result
 
 
 @app.get("/api/stats")
@@ -667,7 +685,9 @@ async def run_pipeline_task(run_id: str, feeds: list):
             return
 
         # 第一步：爬取 + 时间筛选 + 去重检查
-        raw_articles = await scraper.fetch_all_sources(feeds)
+        fetch_result = await scraper.fetch_all_sources(feeds)
+        raw_articles = fetch_result.get("articles", [])
+        raw_count = fetch_result.get("raw_count", 0)
 
         if run_id in CANCELLED_RUNS:
             logger.info(f"Run {run_id} 爬取后被取消，退出")
@@ -684,7 +704,7 @@ async def run_pipeline_task(run_id: str, feeds: list):
                 "tier": None,
                 "source_name": art.get("source_name", ""),
             })
-        database.update_run(run_id, fetched_count=len(raw_articles))
+        database.update_run(run_id, fetched_count=len(raw_articles), raw_count=raw_count)
 
         if run_id in CANCELLED_RUNS:
             logger.info(f"Run {run_id} 存表后被取消，退出")
@@ -707,7 +727,7 @@ async def run_pipeline_task(run_id: str, feeds: list):
         # 第六步：更新 run status = done
         database.update_run(run_id, status="done")
         logger.info(
-            f"Run {run_id} 执行成功！原始抓取: {len(raw_articles)} 篇，AI筛选剩余: {len(filtered_articles)} 篇"
+            f"Run {run_id} 执行成功！RSS原始: {raw_count} 条，去重后: {len(raw_articles)} 篇，AI筛选剩余: {len(filtered_articles)} 篇"
         )
     except Exception as e:
         logger.error(f"Run {run_id} 后台处理发生异常: {e}", exc_info=True)

@@ -126,8 +126,8 @@
     .status-running { background: rgba(59, 130, 246, 0.1); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.2); padding: 2px 8px; border-radius: 9999px; font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
     .status-failed  { background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.2); padding: 2px 8px; border-radius: 9999px; font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
 
-    .tag-t1 { background: #ffffff !important; color: #1890ff !important; border: 1px solid #1890ff !important; font-weight: 700 !important; }
-    .tag-t2 { background: #000000 !important; color: #888888 !important; border: 1px solid #888888 !important; font-weight: 600 !important; }
+    .tag-t1 { background: #1e80ff !important; color: #ffffff !important; border: none !important; font-weight: 700 !important; }
+    .tag-t2 { background: #475569 !important; color: #e2e8f0 !important; border: none !important; font-weight: 600 !important; }
 
     /* Custom switch toggle */
     .toggle {
@@ -5068,14 +5068,18 @@
           document.getElementById('overview-last-run-time').textContent = 'UPTIME: ' + formatDateTime(lastRun.run_id);
           const badge = document.getElementById('overview-last-run-badge');
 
-          if (lastRun.status === 'success') {
+          if (lastRun.status === 'done' || lastRun.status === 'success') {
             badge.className = 'ov-foot-badge badge-success';
             badge.textContent = '推送成功';
-            if (summaryEl) summaryEl.textContent = `服务运行中 · 上次推送 ${lastRun.articles_pushed || 0} 篇`;
-          } else if (lastRun.status === 'error') {
+            if (summaryEl) summaryEl.textContent = `服务运行中 · 上次推送 ${((lastRun.t1_count || 0) + (lastRun.t2_count || 0)) || (lastRun.filtered_count || 0)} 篇`;
+          } else if (lastRun.status === 'failed' || lastRun.status === 'error') {
             badge.className = 'ov-foot-badge badge-error';
             badge.textContent = '执行失败';
             if (summaryEl) summaryEl.textContent = '上次运行异常 · 请检查日志';
+          } else if (lastRun.status === 'running') {
+            badge.className = 'ov-foot-badge';
+            badge.textContent = '运行中';
+            if (summaryEl) summaryEl.textContent = '正在执行爬取与AI筛选...';
           } else {
             badge.className = 'ov-foot-badge';
             badge.textContent = '无硬核资讯';
@@ -5141,55 +5145,34 @@
         // ── 提取正序历史数组与真实时间戳（远→近），驱动 Raycasting 动态折线图 ──
         const recent = runList.slice(0, 15);
         const timestamps = recent.map(r => formatDateTime(r.run_id)).reverse();
-        const pushedHistory = recent.map(r => (r.articles_pushed ?? r.pushed_count ?? 0) || 0).reverse();
-        const tokensHistory = recent.map(r => {
-          const tu = r.token_usage || {};
-          const s1 = tu.stage1 || {};
-          const s2 = tu.stage2 || {};
-          const s1Total = typeof s1 === 'number' ? s1 : (s1.total_tokens || 0);
-          const s2Total = typeof s2 === 'number' ? s2 : (s2.total_tokens || 0);
-          return s1Total + s2Total;
-        }).reverse();
-        const cronHistory = recent.map(r => (r.articles_pushed ?? 0) || 1).reverse();
+        const pushedHistory = recent.map(r => ((r.t1_count || 0) + (r.t2_count || 0)) || (r.filtered_count || 0)).reverse();
+        const tokensHistory = recent.map(r => (r.token_used || 0)).reverse();
+        const cronHistory = recent.map(r => ((r.t1_count || 0) + (r.t2_count || 0)) || 1).reverse();
 
         // ── 绘制真实折线图（支持鼠标吸附光点与数据浮窗 Tooltip）──
         drawSparkline('chart-pushed-svg', pushedHistory, '#1B6FFF', timestamps);
         drawSparkline('chart-tokens-svg', tokensHistory, '#3b82f6', timestamps);
         drawSparkline('chart-cron-svg', cronHistory, '#8b5cf6', timestamps);
 
-        // ── 卡片3：Token 大号数字 ──
-        const tokensCountEl = document.getElementById('overview-tokens-count');
-        if (tokensCountEl) {
-          const latestTotal = tokensHistory.length ? tokensHistory[tokensHistory.length - 1] : 0;
-          tokensCountEl.textContent = formatTokensCompact(latestTotal);
-        }
+        // [Bug 1 修复] 不再覆盖 overview-tokens-count，仅 fetchDashboardStats() 拥有唯一写入权
 
         // ── 表格：渲染全部运行记录（滚动查看更多）──
         if (runList && runList.length > 0) {
           runList.forEach(run => {
-            const tokenUsage = run.token_usage || {};
-            const s1 = tokenUsage.stage1 || {};
-            const s2 = tokenUsage.stage2 || {};
-
-            const s1Total = typeof s1 === 'number' ? s1 : (s1.total_tokens || 0);
-            const s2Total = typeof s2 === 'number' ? s2 : (s2.total_tokens || 0);
-
+            const tokenUsed = run.token_used || 0;
             const fmt = (n) => n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n);
 
-            const failedCount = run.failed_sources?.length || 0;
-            const failedBadge = failedCount > 0
-              ? `<span class="ov-badge ov-badge-error">${failedCount}</span>`
-              : '<span class="text-slate-400">0</span>';
+            const pushedCount = (run.t1_count || 0) + (run.t2_count || 0) || (run.filtered_count || 0);
 
             const row = document.createElement('tr');
             row.className = 'h-10';
             row.innerHTML = `
               <td class="px-4 py-2 font-mono font-medium text-slate-700 text-xs">${escapeHTML(formatDateTime(run.run_id))}</td>
               <td class="px-4 py-2">${statusBadgeV2(run.status)}</td>
-              <td class="px-4 py-2 text-slate-500">${run.articles_found ?? run.articles_fetched ?? run.fetched_count ?? 0} 篇</td>
-              <td class="px-4 py-2 text-slate-700 font-semibold">${run.articles_pushed ?? run.pushed_count ?? 0} 篇</td>
-              <td class="px-4 py-2">${failedBadge}</td>
-              <td class="px-4 py-2 text-right text-slate-500 text-xs font-medium">S1: ${fmt(s1Total)} / S2: ${fmt(s2Total)}</td>
+              <td class="px-4 py-2 text-slate-500">${run.raw_count || run.fetched_count || 0} 篇</td>
+              <td class="px-4 py-2 text-slate-700 font-semibold">${pushedCount} 篇</td>
+              <td class="px-4 py-2">0</td>
+              <td class="px-4 py-2 text-right text-slate-500 text-xs font-medium">S1: ${fmt(tokenUsed)} / S2: 0</td>
             `;
             container.appendChild(row);
           });
@@ -5197,18 +5180,7 @@
           container.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">暂无任何历史运行记录</td></tr>`;
         }
 
-        // ── 填充底部迷你统计 ──
-        try {
-          const totalRuns = runList.length;
-          const successCount = runList.filter(r => r.status === 'success').length;
-          const totalPushed = runList.reduce((acc, r) => acc + (r.articles_pushed ?? r.pushed_count ?? 0), 0);
-          const totalRunsEl = document.getElementById('ov-stat-total-runs');
-          const successRateEl = document.getElementById('ov-stat-success-rate');
-          const totalPushedEl = document.getElementById('ov-stat-total-pushed');
-          if (totalRunsEl) totalRunsEl.textContent = String(totalRuns);
-          if (successRateEl) successRateEl.textContent = totalRuns > 0 ? Math.round(successCount / totalRuns * 100) + '%' : '--';
-          if (totalPushedEl) totalPushedEl.textContent = totalPushed + ' 篇';
-        } catch (e) { /* ignore stats errors */ }
+        // [Bug 2 修复] 彻底删除错误的底部迷你统计覆盖，仅 fetchDashboardStats() 拥有唯一写入权
 
       } catch (err) {
         console.error(err);
@@ -5384,7 +5356,7 @@
             const st = await ApiService.getRunStatus(runId);
             
             if (statusTextEl) {
-              statusTextEl.innerHTML = `⏳ 正在爬取... 已抓取 ${st.fetched_count || 0} 篇`;
+              statusTextEl.innerHTML = `⏳ 正在爬取... 已抓取 ${st.raw_count || st.fetched_count || 0} 篇`;
               statusTextEl.className = 'text-2xl font-bold tracking-tight text-amber-300 animate-pulse';
             }
 
@@ -5402,7 +5374,7 @@
                   statusTextEl.innerHTML = `⛔ 任务已被取消`;
                   statusTextEl.className = 'text-xl font-bold text-amber-400';
                 } else {
-                  statusTextEl.innerHTML = `✅ 爬取完成：共 ${st.fetched_count} 篇 → AI筛选后 ${st.filtered_count} 篇 (T1:${st.t1_count} / T2:${st.t2_count})`;
+                  statusTextEl.innerHTML = `✅ 爬取完成：共 ${st.raw_count || st.fetched_count} 篇 → AI筛选后 ${st.filtered_count} 篇 (T1:${st.t1_count} / T2:${st.t2_count})`;
                   statusTextEl.className = 'text-xl font-bold text-emerald-400';
                 }
               }
@@ -6513,13 +6485,13 @@
             row.className = `flex items-center justify-between py-2 border-b border-subtle h-16 hover:bg-white/[0.01] px-4 rounded transition-all`;
 
             let badgeStyle = record.tier === 'T1'
-              ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-              : 'bg-slate-800 text-slate-400 border-slate-700/50';
+              ? 'tag-t1'
+              : 'tag-t2';
 
             const safeUrl = record.url ? encodeURIComponent(record.url) : '';
             row.innerHTML = `
               <div class="flex items-center gap-3 flex-1 min-w-0">
-                <span class="text-xs font-bold px-1.5 py-0.5 rounded border shrink-0 ${record.tier==='T1'?'bg-white text-blue-600 border-blue-300 font-bold':(record.tier==='T2'?'bg-slate-900 text-slate-400 border-slate-800 font-semibold':'bg-slate-800 text-slate-500 border-slate-700')}">${record.tier||'--'}</span>
+                <span class="text-xs font-bold px-1.5 py-0.5 rounded shrink-0 ${badgeStyle}">${record.tier || 'T2'}</span>
                 <div class="min-w-0 flex-1">
                   <h4 class=\"font-medium text-sm text-slate-200 truncate\" title=\"${record.title||record.url||''}\">${record.title||record.url||'(无标题)'}</h4>
                   <span class=\"text-xs text-slate-500 font-normal block truncate mt-0.5\">${record.url||''}</span>
@@ -7003,29 +6975,7 @@
       }
     }
 
-    async function saveWxPusherConfig() {
-      const token = document.getElementById('settings-wx-token')?.value.trim();
-      const uid = document.getElementById('settings-wx-uid')?.value.trim();
-
-      try {
-        const res = await fetch(`${API_BASE}/api/settings/save`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            wxpusher: {
-              enabled: isWxPusherEnabledLocal,
-              app_token: token,
-              uid: uid
-            }
-          })
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        showToast("✅ WxPusher 配置已保存，已持久化", "success");
-        await fetchNotificationConfig();
-      } catch (err) {
-        showToast("❌ 保存 WxPusher 配置失败: " + err.message, "error");
-      }
-    }
+    // [已合并] saveWxPusherConfig 统一在下方第 4 轮新增区域定义
 
     async function saveApiConfig() {
       const apiBase = document.getElementById('settings-api-base')?.value.trim();
@@ -7384,8 +7334,8 @@
         const tier = record.tier || 'T2';
         
         const badgeStyle = tier === 'T1'
-          ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
-          : 'bg-slate-800 text-slate-500 border border-slate-700/50';
+          ? 'tag-t1'
+          : 'tag-t2';
           
         item.innerHTML = `
           <input type="checkbox" id="tweet-check-${index}" value="${escapeHtml(url)}" data-title="${escapeHtml(title)}" onchange="updateTweetSelectedCount()" class="mt-0.5 rounded bg-overlay border border-default text-blue-500 focus:ring-0 focus:ring-offset-0 cursor-pointer">
@@ -7914,7 +7864,7 @@
             <tr class="hover:bg-white/[0.02] transition-colors">
               <td class="ov-td font-mono text-slate-300">${timeStr}</td>
               <td class="ov-td">${badgeHtml}</td>
-              <td class="ov-td font-mono text-slate-300">${r.fetched_count || 0} 篇</td>
+              <td class="ov-td font-mono text-slate-300">${r.raw_count || r.fetched_count || 0} 篇</td>
               <td class="ov-td font-mono text-emerald-400 font-semibold">${pushedCount} 篇</td>
               <td class="ov-td font-mono text-slate-500">0</td>
               <td class="ov-td text-right font-mono text-xs text-slate-300">${tokensStr}</td>
@@ -8036,6 +7986,8 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
 
         showToast('✅ 已保存', 'success');
+        // 保存后重新拉取配置，确保输入框回显最新值
+        await fetchNotificationConfig();
       } catch (err) {
         showToast('❌ 保存失败，请重试', 'error');
       } finally {
