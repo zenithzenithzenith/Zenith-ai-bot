@@ -1,7 +1,106 @@
 [
   {
-    "name": "TestFeed",
-    "url": "https://example.com/rss",
+    "url": "https://openai.com/news/rss",
+    "name": "OpenAI",
+    "description": "OpenAI official blog - GPT, DALL-E, and AI research",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://blog.google/technology/ai/rss/",
+    "name": "Google AI Blog",
+    "description": "Google AI blog - Gemini, DeepMind, and AI research",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://huggingface.co/blog/feed.xml",
+    "name": "Hugging Face Blog",
+    "description": "Hugging Face blog - open source ML and AI models",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "http://arxiv.org/rss/cs.AI",
+    "name": "arXiv cs.AI",
+    "description": "arXiv Artificial Intelligence papers - daily updates",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://about.fb.com/news/feed/",
+    "name": "Meta AI Newsroom",
+    "description": "Meta AI newsroom - LLaMA, FAIR research and AI developments",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+    "name": "TechCrunch AI",
+    "description": "TechCrunch AI category - startup and industry news",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+    "name": "The Verge AI",
+    "description": "The Verge AI section - consumer tech and AI coverage",
+    "type": "atom",
+    "enabled": true
+  },
+  {
+    "url": "https://aws.amazon.com/blogs/machine-learning/feed/",
+    "name": "AWS ML Blog",
+    "description": "AWS Machine Learning blog - cloud AI/ML services and tutorials",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://blogs.nvidia.com/feed/",
+    "name": "NVIDIA Blog",
+    "description": "NVIDIA blog - GPU computing, AI hardware and research",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://venturebeat.com/category/ai/feed/",
+    "name": "VentureBeat AI",
+    "description": "VentureBeat AI - enterprise AI and industry analysis",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://www.technologyreview.com/feed/",
+    "name": "MIT Technology Review",
+    "description": "MIT Technology Review - AI research and technology policy",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://artificialintelligence-news.com/feed/",
+    "name": "AI News",
+    "description": "AI News - enterprise AI, regulation and industry trends",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://bair.berkeley.edu/blog/feed.xml",
+    "name": "BAIR Berkeley",
+    "description": "Berkeley AI Research blog - cutting-edge AI research",
+    "type": "atom",
+    "enabled": true
+  },
+  {
+    "url": "https://www.sciencedaily.com/rss/computers_math/artificial_intelligence.xml",
+    "name": "ScienceDaily AI",
+    "description": "ScienceDaily AI - academic AI research discoveries",
+    "type": "rss",
+    "enabled": true
+  },
+  {
+    "url": "https://feeds.arstechnica.com/arstechnica/technology-lab",
+    "name": "Ars Technica Tech",
+    "description": "Ars Technica - tech industry, AI security and policy",
     "type": "rss",
     "enabled": true
   }

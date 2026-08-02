@@ -1,8 +1,5 @@
 {
-  "filter_preferences": "只关注 PyTorch 2.0 离线推理优化",
-  "time_range_hours": 48,
-  "exclude_rules": [
-    "广告"
-  ],
-  "http_proxy": ""
+  "time_range_hours": 37,
+  "exclude_rules": [],
+  "http_proxy": "http://127.0.0.1:7890"
 }

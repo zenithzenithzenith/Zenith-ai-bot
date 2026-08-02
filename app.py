@@ -12,12 +12,24 @@ import scraper
 import ai_filter
 import push
 
-logging.basicConfig(level=logging.INFO)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# 配置文件日志写入 logs/agent.log (Bug 5 要求)
+logs_dir = os.path.join(BASE_DIR, "logs")
+os.makedirs(logs_dir, exist_ok=True)
+log_file_path = os.path.join(logs_dir, "agent.log")
+
+file_handler = logging.FileHandler(log_file_path, encoding="utf-8")
+file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
+
+root_logger = logging.getLogger()
+root_logger.setLevel(logging.INFO)
+if not any(isinstance(h, logging.FileHandler) for h in root_logger.handlers):
+    root_logger.addHandler(file_handler)
+
 logger = logging.getLogger("app")
 
 app = FastAPI(title="AI News Bot Backend")
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # 全局取消运行集合
 CANCELLED_RUNS = set()
@@ -35,6 +47,12 @@ app.add_middleware(
 @app.on_event("startup")
 def startup_event():
     database.init_db()
+    try:
+        with database.get_db() as conn:
+            conn.execute("UPDATE runs SET status='failed' WHERE status='running'")
+            conn.commit()
+    except Exception as e:
+        logger.warning(f"更新残留 running 状态失败: {e}")
     logger.info("Database initialized successfully.")
 
 
@@ -116,8 +134,17 @@ def get_run_filtered_articles(run_id: str):
 @app.get("/api/dedup")
 @app.get("/dedup")
 def get_dedup():
-    """返回去重库全部内容（每条含 url, title, added_at）"""
-    return database.get_dedup_list()
+    """返回去重库全部内容及统计数据（含 total, t1_count, t2_count, records, list）"""
+    dedup_list = database.get_dedup_list()
+    t1_count = len([r for r in dedup_list if r.get("tier") == "T1"])
+    t2_count = len([r for r in dedup_list if r.get("tier") == "T2"])
+    return {
+        "total": len(dedup_list),
+        "t1_count": t1_count,
+        "t2_count": t2_count,
+        "records": dedup_list,
+        "list": dedup_list
+    }
 
 
 # ----------------- 任务 2-2：新增清空去重库接口 -----------------
@@ -128,16 +155,220 @@ def clear_dedup_route():
     return {"ok": True, "cleared": cleared_count}
 
 
-# ----------------- 任务 2-3：新增取消运行接口 -----------------
-@app.post("/api/run/{run_id}/cancel")
-def cancel_run(run_id: str):
-    """手动触发单次运行的终止"""
-    run_info = database.get_run(run_id)
-    if not run_info:
-        raise HTTPException(status_code=404, detail="Run not found")
-    CANCELLED_RUNS.add(run_id)
-    database.update_run(run_id, status="cancelled")
-    logger.info(f"Run {run_id} 已手动触发取消")
+# ----------------- Bug 5 修复：新增日志读取接口 -----------------
+@app.get("/api/logs")
+@app.get("/logs")
+def get_logs(lines: int = 100, level: str = "all", keyword: str = ""):
+    """读取 logs/agent.log 末尾 N 行，支持按 level 和关键词过滤"""
+    log_path = os.path.join(BASE_DIR, "logs", "agent.log")
+    if not os.path.exists(log_path):
+        return {"lines": [], "total": 0, "log_path": log_path, "exists": False}
+    
+    try:
+        with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+            all_lines = f.readlines()
+    except Exception:
+        all_lines = []
+    
+    tail = all_lines[-lines:] if len(all_lines) > lines else all_lines
+    result = []
+    for raw in tail:
+        raw = raw.rstrip("\n")
+        if not raw.strip():
+            continue
+        upper = raw.upper()
+        if "ERROR" in upper or "CRITICAL" in upper:
+            line_level = "error"
+        elif "WARNING" in upper or "WARN" in upper:
+            line_level = "warning"
+        else:
+            line_level = "info"
+        
+        if level != "all" and line_level != level.lower():
+            continue
+        if keyword and keyword.lower() not in raw.lower():
+            continue
+        
+        result.append({"text": raw, "level": line_level})
+    
+    return {
+        "lines": result,
+        "total": len(result),
+        "log_path": log_path,
+        "exists": True
+    }
+
+
+# ----------------- Bug 6 修复：新增 Token 统计接口 -----------------
+@app.get("/api/token-stats")
+@app.get("/token-stats")
+def get_token_stats():
+    """返回 Token 消耗统计数据"""
+    all_runs = database.get_all_runs()
+    run_list = [dict(r) for r in all_runs[:30]]
+    extra_tokens = int(database.get_setting("extra_tokens_used", "0") or "0")
+    total_tokens = sum((r.get("token_used") or 0) for r in all_runs) + extra_tokens
+    avg_tokens = round(total_tokens / len(run_list)) if run_list else 0
+    max_tokens = max(((r.get("token_used") or 0) for r in run_list), default=0)
+    
+    return {
+        "total_tokens": total_tokens,
+        "avg_tokens_per_run": avg_tokens,
+        "max_tokens_single_run": max_tokens,
+        "run_count": len(all_runs),
+        "history": [
+            {
+                "run_id": r.get("run_id") or r.get("id", ""),
+                "created_at": r.get("created_at", ""),
+                "token_used": r.get("token_used") or 0,
+                "status": r.get("status", "done")
+            }
+            for r in run_list
+        ]
+    }
+
+
+# ----------------- Bug F 修复：新增系统设置读取与保存接口 -----------------
+@app.get("/api/settings")
+@app.get("/config/notification")
+@app.get("/api/config/credentials")
+def get_settings_api(unmask: bool = True):
+    """返回系统设置供前端展示（本地工具直接返回完整配置，前端设为 type='password' 隐藏）"""
+    channels_file = os.path.join(BASE_DIR, "channels_config.json")
+    channels = {}
+    if os.path.exists(channels_file):
+        try:
+            with open(channels_file, "r", encoding="utf-8") as f:
+                channels = json.load(f)
+        except Exception:
+            pass
+
+    llm = config.get_llm_config()
+    filter_cfg = config.get_filter_config()
+
+    wx = channels.get("wxpusher", {}) if isinstance(channels, dict) else {}
+    wx_cfg = wx.get("config", {}) if isinstance(wx, dict) else {}
+    wx_enabled = wx.get("enabled", False) if isinstance(wx, dict) else False
+
+    app_token = wx_cfg.get("app_token", "")
+    uid = wx_cfg.get("uid", "")
+    api_key = llm.get("api_key", "")
+
+    return {
+        "wxpusher": {
+            "enabled": bool(wx_enabled),
+            "app_token": app_token if unmask else mask_secret(app_token),
+            "app_token_set": bool(app_token),
+            "uid": uid if unmask else mask_secret(uid),
+            "uid_set": bool(uid)
+        },
+        "wx_app_token": app_token if unmask else mask_secret(app_token),
+        "wx_uid": uid if unmask else mask_secret(uid),
+        "wxpusher_enabled": bool(wx_enabled),
+        "llm": {
+            "model": llm.get("model", ""),
+            "base_url": llm.get("base_url", ""),
+            "api_key": api_key if unmask else mask_secret(api_key),
+            "api_base": llm.get("base_url", ""),
+            "api_key_set": bool(api_key)
+        },
+        "filter": {
+            "time_range_hours": filter_cfg.get("time_range_hours", 48),
+            "http_proxy": filter_cfg.get("http_proxy", "")
+        }
+    }
+
+
+@app.post("/api/settings/save")
+@app.post("/api/config/credentials")
+@app.post("/config/notification")
+async def save_settings_api(payload: dict = Body(...)):
+    """保存系统设置到对应配置文件"""
+    body = payload if isinstance(payload, dict) else {}
+
+    channels_file = os.path.join(BASE_DIR, "channels_config.json")
+    cfg = {}
+    if os.path.exists(channels_file):
+        try:
+            with open(channels_file, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+        except Exception:
+            pass
+
+    if "wxpusher" not in cfg or not isinstance(cfg["wxpusher"], dict):
+        cfg["wxpusher"] = {"enabled": False, "config": {}}
+    if "config" not in cfg["wxpusher"] or not isinstance(cfg["wxpusher"]["config"], dict):
+        cfg["wxpusher"]["config"] = {}
+
+    if "wxpusher_enabled" in body:
+        cfg["wxpusher"]["enabled"] = bool(body["wxpusher_enabled"])
+    elif "wxpusher" in body and isinstance(body["wxpusher"], dict):
+        cfg["wxpusher"]["enabled"] = bool(body["wxpusher"].get("enabled", False))
+
+    app_token = body.get("wx_app_token") or (body.get("wxpusher", {}).get("app_token") if isinstance(body.get("wxpusher"), dict) else None)
+    uid = body.get("wx_uid") or (body.get("wxpusher", {}).get("uid") if isinstance(body.get("wxpusher"), dict) else None)
+
+    if app_token and "****" not in str(app_token) and str(app_token).strip():
+        cfg["wxpusher"]["config"]["app_token"] = str(app_token).strip()
+    if uid and "****" not in str(uid) and str(uid).strip():
+        cfg["wxpusher"]["config"]["uid"] = str(uid).strip()
+
+    with open(channels_file, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+
+    llm = body.get("llm") if isinstance(body.get("llm"), dict) else {}
+    api_key = body.get("xiaomi_api_key") or llm.get("api_key")
+    base_url = body.get("api_base") or llm.get("base_url")
+    model = llm.get("model")
+
+    env_file = os.path.join(BASE_DIR, ".env")
+    env_lines = []
+    if os.path.exists(env_file):
+        with open(env_file, "r", encoding="utf-8") as f:
+            env_lines = f.readlines()
+
+    new_lines = []
+    model_saved = base_saved = key_saved = False
+    for line in env_lines:
+        if line.startswith("LLM_MODEL="):
+            if model:
+                new_lines.append(f"LLM_MODEL={model}\n")
+                model_saved = True
+            else:
+                new_lines.append(line)
+        elif line.startswith("LLM_BASE_URL="):
+            if base_url:
+                new_lines.append(f"LLM_BASE_URL={base_url}\n")
+                base_saved = True
+            else:
+                new_lines.append(line)
+        elif line.startswith("LLM_API_KEY="):
+            if api_key and "****" not in str(api_key):
+                new_lines.append(f"LLM_API_KEY={api_key}\n")
+                key_saved = True
+            else:
+                new_lines.append(line)
+        else:
+            new_lines.append(line)
+
+    if model and not model_saved:
+        new_lines.append(f"LLM_MODEL={model}\n")
+    if base_url and not base_saved:
+        new_lines.append(f"LLM_BASE_URL={base_url}\n")
+    if api_key and "****" not in str(api_key) and not key_saved:
+        new_lines.append(f"LLM_API_KEY={api_key}\n")
+
+    with open(env_file, "w", encoding="utf-8") as f:
+        f.writelines(new_lines)
+
+    proxy_val = body.get("http_proxy") or (body.get("filter", {}).get("http_proxy") if isinstance(body.get("filter"), dict) else None)
+    if proxy_val is not None:
+        filter_file = os.path.join(BASE_DIR, "filter_config.json")
+        filter_cfg = config.get_filter_config()
+        filter_cfg["http_proxy"] = str(proxy_val).strip()
+        with open(filter_file, "w", encoding="utf-8") as f:
+            json.dump(filter_cfg, f, ensure_ascii=False, indent=2)
+
     return {"ok": True}
 
 
@@ -251,19 +482,28 @@ def save_channels_config(payload: dict = Body(...)):
 
 
 @app.get("/api/skill/path")
+@app.get("/skill/path")
+@app.get("/skill/info")
 def get_skill_path():
     """获取 Skill 文件夹路径及识别到的文件列表"""
     path = database.get_setting("skill_folder_path", "")
+    files = []
     if path and os.path.isdir(path):
         try:
             files = [
                 f for f in os.listdir(path)
                 if os.path.isfile(os.path.join(path, f)) and not f.startswith(".")
             ]
-            return {"path": path, "files": sorted(files)}
         except Exception:
             pass
-    return {"path": path, "files": []}
+    return {
+        "ok": True,
+        "path": path,
+        "files": sorted(files),
+        "loaded": bool(path and os.path.isdir(path)),
+        "skill_dir": path,
+        "skill_name": os.path.basename(path) if path else ""
+    }
 
 
 @app.post("/api/skill/path/save")
@@ -459,7 +699,7 @@ async def run_pipeline_task(run_id: str, feeds: list):
 
         # 第四步：更新 dedup 表
         for art in filtered_articles:
-            database.add_to_dedup(art["url"], art["title"])
+            database.add_to_dedup(art["url"], art["title"], tier=art.get("tier"))
 
         # 第五步：WxPusher 推送（enabled 时执行）
         await push.push_articles(filtered_articles)
@@ -472,6 +712,10 @@ async def run_pipeline_task(run_id: str, feeds: list):
     except Exception as e:
         logger.error(f"Run {run_id} 后台处理发生异常: {e}", exc_info=True)
         database.update_run(run_id, status="failed")
+    finally:
+        current_run = database.get_run(run_id)
+        if current_run and current_run.get("status") == "running":
+            database.update_run(run_id, status="failed")
 
 
 @app.post("/api/run/start")

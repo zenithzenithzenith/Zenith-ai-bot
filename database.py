@@ -50,9 +50,15 @@ def init_db():
             url_hash TEXT PRIMARY KEY,
             url TEXT,
             title TEXT,
-            added_at TEXT
+            added_at TEXT,
+            tier TEXT
         )
         """)
+
+        try:
+            cursor.execute("ALTER TABLE dedup ADD COLUMN tier TEXT")
+        except Exception:
+            pass
 
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS settings (
@@ -168,16 +174,18 @@ def is_duplicate(url: str) -> bool:
         return cursor.fetchone() is not None
 
 
-def add_to_dedup(url: str, title: str):
-    """加入去重库（使用 INSERT OR IGNORE 确保原子去重）"""
+def add_to_dedup(url: str, title: str, tier: str = None):
+    """加入去重库（使用 INSERT OR IGNORE 确保原子去重），包含 tier"""
     url_hash = get_md5(url)
     added_at = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-        INSERT OR IGNORE INTO dedup (url_hash, url, title, added_at)
-        VALUES (?, ?, ?, ?)
-        """, (url_hash, url, title, added_at))
+        INSERT OR IGNORE INTO dedup (url_hash, url, title, added_at, tier)
+        VALUES (?, ?, ?, ?, ?)
+        """, (url_hash, url, title, added_at, tier))
+        if tier:
+            cursor.execute("UPDATE dedup SET tier = ? WHERE (url_hash = ? OR url = ?) AND (tier IS NULL OR tier = '')", (tier, url_hash, url))
         conn.commit()
 
 
@@ -194,10 +202,10 @@ def clear_dedup() -> int:
 
 
 def get_dedup_list() -> list[dict]:
-    """读取去重库全部内容，仅包含 url, title, added_at 字段"""
+    """读取去重库全部内容，包含 url, title, added_at, tier 字段"""
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT url, title, added_at FROM dedup ORDER BY added_at DESC")
+        cursor.execute("SELECT url, title, added_at, tier FROM dedup ORDER BY added_at DESC")
         rows = cursor.fetchall()
         return [dict(row) for row in rows]
 
@@ -240,15 +248,16 @@ def get_stats() -> dict:
     """获取聚合运行统计指标"""
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute(
-            "SELECT COUNT(*) as total_runs, SUM(filtered_count) as total_pushed, SUM(token_used) as total_tokens FROM runs"
-        )
-        row = cursor.fetchone()
+        cursor.execute("SELECT * FROM runs")
+        all_runs = [dict(r) for r in cursor.fetchall()]
 
-        total_runs = row["total_runs"] or 0
-        total_pushed = row["total_pushed"] or 0
+        total_runs = len(all_runs)
+        total_pushed = sum((r.get("filtered_count") or 0) for r in all_runs)
         extra_tokens = int(get_setting("extra_tokens_used", "0") or "0")
-        total_tokens = (row["total_tokens"] or 0) + extra_tokens
+        total_tokens = sum((r.get("token_used") or 0) for r in all_runs) + extra_tokens
+
+        done_count = len([r for r in all_runs if r.get("status") == "done"])
+        success_rate = round(done_count / total_runs * 100) if total_runs > 0 else 0
 
         cursor.execute("SELECT * FROM runs ORDER BY created_at DESC LIMIT 1")
         last_run = cursor.fetchone()
@@ -259,6 +268,7 @@ def get_stats() -> dict:
                 "total_runs": total_runs,
                 "total_articles_pushed": total_pushed,
                 "total_tokens_used": total_tokens,
+                "success_rate": success_rate,
                 "last_run_at": last_run_dict.get("created_at", ""),
                 "last_run_status": last_run_dict.get("status", "ready"),
                 "last_run_t1": last_run_dict.get("t1_count", 0),
@@ -268,7 +278,8 @@ def get_stats() -> dict:
             return {
                 "total_runs": 0,
                 "total_articles_pushed": 0,
-                "total_tokens_used": 0,
+                "total_tokens_used": total_tokens,
+                "success_rate": 0,
                 "last_run_at": "",
                 "last_run_status": "ready",
                 "last_run_t1": 0,
