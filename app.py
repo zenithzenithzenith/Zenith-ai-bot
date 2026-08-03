@@ -1,10 +1,14 @@
 import os
 import json
 import logging
-from datetime import datetime
-from fastapi import FastAPI, BackgroundTasks, HTTPException, Body
+import secrets
+import string
+import random
+from datetime import datetime, timezone, timedelta
+from fastapi import FastAPI, BackgroundTasks, HTTPException, Body, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from dotenv import load_dotenv
 
 import config
 import database
@@ -13,6 +17,7 @@ import ai_filter
 import push
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 # 配置文件日志写入 logs/agent.log (Bug 5 要求)
 logs_dir = os.path.join(BASE_DIR, "logs")
@@ -42,6 +47,120 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ══════════════════════════════════════════════════════════
+#  认证辅助函数
+# ══════════════════════════════════════════════════════════
+
+SESSION_TTL_DAYS = 7
+
+
+def _get_master_key() -> str:
+    """从环境变量读取 MASTER_KEY"""
+    return os.environ.get("MASTER_KEY", "")
+
+
+def _generate_session_token(username: str) -> str:
+    """生成 session token 并存储到 settings 表"""
+    token = secrets.token_hex(32)
+    created = datetime.now(timezone.utc).isoformat()
+    database.set_setting(f"session_{token}", f"{username}|{created}")
+    return token
+
+
+def _verify_session_token(token: str) -> str | None:
+    """验证 token 有效性，返回 username 或 None"""
+    if not token:
+        return None
+    value = database.get_setting(f"session_{token}", "")
+    if not value:
+        return None
+    parts = value.split("|", 1)
+    if len(parts) != 2:
+        return None
+    username, created_str = parts
+    try:
+        created_time = datetime.fromisoformat(created_str)
+        if created_time.tzinfo is None:
+            created_time = created_time.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) - created_time > timedelta(days=SESSION_TTL_DAYS):
+            # Token 已过期，清理
+            database.set_setting(f"session_{token}", "")
+            return None
+    except Exception:
+        return None
+    return username
+
+
+def _generate_activation_code() -> str:
+    """生成格式 ZENITH-XXXX-XXXX 的激活码"""
+    chars = string.ascii_uppercase + string.digits
+    part1 = ''.join(random.choices(chars, k=4))
+    part2 = ''.join(random.choices(chars, k=4))
+    return f"ZENITH-{part1}-{part2}"
+
+
+# ══════════════════════════════════════════════════════════
+#  全局鉴权中间件
+# ══════════════════════════════════════════════════════════
+
+# 白名单路径前缀（无需 Token）
+_AUTH_WHITELIST = [
+    "/login.html",
+    "/api/auth/",
+    "/api/admin/",
+    "/docs",
+    "/openapi.json",
+    "/redoc",
+    "/favicon.ico",
+]
+
+
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    """全局认证中间件：拦截未登录请求"""
+    path = request.url.path
+
+    # 白名单放行
+    for wp in _AUTH_WHITELIST:
+        if path.startswith(wp):
+            return await call_next(request)
+
+    # 页面请求（/ 或 /dashboard.html）：检查 Cookie 或 header
+    if path in ("/", "/dashboard.html"):
+        # 优先从 Authorization header 取 token
+        token = None
+        auth_header = request.headers.get("authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+        # 其次从 Cookie 取
+        if not token:
+            token = request.cookies.get("auth_token", "")
+        username = _verify_session_token(token)
+        if not username:
+            return RedirectResponse(url="/login.html", status_code=302)
+        return await call_next(request)
+
+    # API 接口：检查 Authorization header
+    # 包括 /api/* 和其他后端接口路由
+    _PROTECTED_PREFIXES = ("/api/", "/status", "/history", "/feeds", "/config/", "/dedup", "/skill/", "/logs", "/token-stats", "/run")
+    is_api = any(path.startswith(p) for p in _PROTECTED_PREFIXES)
+    if is_api:
+        auth_header = request.headers.get("authorization", "")
+        token = ""
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+        username = _verify_session_token(token)
+        if not username:
+            return JSONResponse(
+                status_code=401,
+                content={"ok": False, "error": "未登录或 Token 已过期"}
+            )
+        return await call_next(request)
+
+    # 其他路径（静态资源等）放行
+    return await call_next(request)
 
 
 @app.on_event("startup")
@@ -83,13 +202,150 @@ def mask_secret(val: str) -> str:
     return val[:4] + "****"
 
 
+@app.get("/login.html")
+def login_page():
+    """返回 login.html 登录页面"""
+    login_path = os.path.join(BASE_DIR, "login.html")
+    if os.path.exists(login_path):
+        return FileResponse(login_path)
+    return JSONResponse(status_code=404, content={"ok": False, "error": "login.html not found"})
+
+
 @app.get("/")
 def read_root():
-    """返回 dashboard.html 页面内容"""
+    """返回 dashboard.html 页面内容（中间件已做鉴权）"""
     dashboard_path = os.path.join(BASE_DIR, "dashboard.html")
     if os.path.exists(dashboard_path):
         return FileResponse(dashboard_path)
     return JSONResponse(status_code=404, content={"ok": False, "error": "dashboard.html not found"})
+
+
+@app.get("/dashboard.html")
+def dashboard_page():
+    """返回 dashboard.html（中间件已做鉴权）"""
+    dashboard_path = os.path.join(BASE_DIR, "dashboard.html")
+    if os.path.exists(dashboard_path):
+        return FileResponse(dashboard_path)
+    return JSONResponse(status_code=404, content={"ok": False, "error": "dashboard.html not found"})
+
+
+# ══════════════════════════════════════════════════════════
+#  认证 API 接口
+# ══════════════════════════════════════════════════════════
+
+@app.post("/api/auth/register")
+def auth_register(body: dict = Body(...)):
+    """用户注册：验证激活码 → 检查昵称 → 创建用户 → 返回 token"""
+    code = body.get("code", "").strip()
+    username = body.get("username", "").strip()
+    password = body.get("password", "")
+
+    if not code or not username or not password:
+        raise HTTPException(status_code=400, detail="激活码、昵称、密码均不能为空")
+
+    if len(username) < 2 or len(username) > 20:
+        raise HTTPException(status_code=400, detail="昵称长度需在 2-20 字符之间")
+
+    if len(password) < 4:
+        raise HTTPException(status_code=400, detail="密码长度不能少于 4 位")
+
+    # 检查昵称是否已被占用
+    if database.get_user(username):
+        raise HTTPException(status_code=400, detail="该昵称已被注册")
+
+    # 验证并使用激活码
+    if not database.verify_and_use_code(code, username):
+        raise HTTPException(status_code=400, detail="激活码无效或已被使用")
+
+    # 创建用户
+    pwd_hash = database.hash_password(password)
+    try:
+        database.create_user(username, pwd_hash)
+    except Exception as e:
+        logger.error(f"创建用户失败: {e}")
+        raise HTTPException(status_code=500, detail="创建用户失败")
+
+    # 生成 token
+    token = _generate_session_token(username)
+    logger.info(f"新用户注册成功: {username}")
+    return {"ok": True, "token": token, "username": username}
+
+
+@app.post("/api/auth/login")
+def auth_login(body: dict = Body(...)):
+    """用户登录：验证密码 → 生成 token"""
+    username = body.get("username", "").strip()
+    password = body.get("password", "")
+
+    if not username or not password:
+        raise HTTPException(status_code=400, detail="昵称和密码不能为空")
+
+    user = database.get_user(username)
+    if not user:
+        raise HTTPException(status_code=401, detail="用户不存在")
+
+    pwd_hash = database.hash_password(password)
+    if user["password_hash"] != pwd_hash:
+        raise HTTPException(status_code=401, detail="密码错误")
+
+    token = _generate_session_token(username)
+    logger.info(f"用户登录成功: {username}")
+    return {"ok": True, "token": token, "username": username}
+
+
+@app.get("/api/auth/check")
+def auth_check(request: Request):
+    """验证 token 是否有效"""
+    auth_header = request.headers.get("authorization", "")
+    token = ""
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:]
+    username = _verify_session_token(token)
+    if not username:
+        raise HTTPException(status_code=401, detail="未登录或 Token 已过期")
+    return {"ok": True, "username": username}
+
+
+# ══════════════════════════════════════════════════════════
+#  隐藏管理员 API 接口
+# ══════════════════════════════════════════════════════════
+
+@app.post("/api/admin/codes/generate")
+def admin_generate_codes(body: dict = Body(...)):
+    """管理员批量生成激活码"""
+    master_key = body.get("master_key", "")
+    count = body.get("count", 1)
+
+    if not master_key or master_key != _get_master_key():
+        raise HTTPException(status_code=403, detail="管理员密钥错误")
+
+    if not isinstance(count, int) or count < 1 or count > 50:
+        raise HTTPException(status_code=400, detail="生成数量需在 1-50 之间")
+
+    codes = []
+    for _ in range(count):
+        code = _generate_activation_code()
+        # 确保不重复
+        while True:
+            try:
+                database.create_activation_code(code)
+                break
+            except Exception:
+                code = _generate_activation_code()
+        codes.append(code)
+
+    logger.info(f"管理员生成了 {count} 个激活码")
+    return {"ok": True, "codes": codes}
+
+
+@app.get("/api/admin/codes/list")
+def admin_list_codes(master_key: str = ""):
+    """管理员查看所有激活码"""
+    if not master_key or master_key != _get_master_key():
+        raise HTTPException(status_code=403, detail="管理员密钥错误")
+
+    codes = database.get_all_codes()
+    return {"ok": True, "codes": codes}
 
 
 @app.get("/api/status")

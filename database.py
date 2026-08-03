@@ -98,6 +98,27 @@ def init_db():
         except Exception:
             pass
 
+        # ── 用户表 ──
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """)
+
+        # ── 激活码表 ──
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS activation_codes (
+            code TEXT PRIMARY KEY,
+            is_used INTEGER DEFAULT 0,
+            used_by TEXT DEFAULT NULL,
+            used_at TEXT DEFAULT NULL,
+            created_at TEXT NOT NULL
+        )
+        """)
+
         conn.commit()
 
 
@@ -353,3 +374,78 @@ def increment_total_tokens(amount: int) -> None:
         return
     current = int(get_setting("extra_tokens_used", "0") or "0")
     set_setting("extra_tokens_used", str(current + amount))
+
+
+# ══════════════════════════════════════════════════════════
+#  用户认证 & 激活码 相关函数
+# ══════════════════════════════════════════════════════════
+
+def hash_password(pwd: str) -> str:
+    """使用 SHA-256 对密码进行哈希"""
+    return hashlib.sha256(pwd.encode("utf-8")).hexdigest()
+
+
+def create_user(username: str, password_hash: str) -> None:
+    """创建新用户"""
+    created_at = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+        INSERT INTO users (username, password_hash, created_at)
+        VALUES (?, ?, ?)
+        """, (username, password_hash, created_at))
+        conn.commit()
+
+
+def get_user(username: str) -> dict | None:
+    """按昵称查询用户，返回 dict 或 None"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM users WHERE username = ?", (username,))
+        row = cursor.fetchone()
+        return dict(row) if row else None
+
+
+def create_activation_code(code: str) -> None:
+    """插入一条新的激活码"""
+    created_at = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+        INSERT INTO activation_codes (code, is_used, created_at)
+        VALUES (?, 0, ?)
+        """, (code, created_at))
+        conn.commit()
+
+
+def verify_and_use_code(code: str, username: str) -> bool:
+    """验证激活码是否有效且未使用，若有效则标记为已使用。返回 True 表示成功。"""
+    used_at = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT * FROM activation_codes WHERE code = ? AND is_used = 0",
+            (code,)
+        )
+        row = cursor.fetchone()
+        if not row:
+            return False
+        cursor.execute(
+            "UPDATE activation_codes SET is_used = 1, used_by = ?, used_at = ? WHERE code = ?",
+            (username, used_at, code)
+        )
+        conn.commit()
+        return True
+
+
+def get_all_codes() -> list[dict]:
+    """获取所有激活码及其状态（管理员用）"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+        SELECT code, is_used, used_by, used_at, created_at
+        FROM activation_codes
+        ORDER BY created_at DESC
+        """)
+        rows = cursor.fetchall()
+        return [dict(row) for row in rows]

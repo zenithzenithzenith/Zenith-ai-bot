@@ -3123,12 +3123,19 @@
       ? 'http://127.0.0.1:8000'
       : window.location.origin;
 
+    // ── 登录状态检查：未登录则跳转到 login.html ──
+    const _authToken = localStorage.getItem('auth_token');
+    if (!_authToken) {
+      window.location.href = '/login.html';
+    }
+
     // ── 全局 Agent Token（从 localStorage 读取，可在设置面板配置）──
     function getAgentToken() {
       return localStorage.getItem('agent_api_token') || '';
     }
     function authHeaders(extra = {}) {
       const token = getAgentToken();
+      const authToken = localStorage.getItem('auth_token') || '';
       const h = {};
       if (extra !== true) {
         h['Content-Type'] = 'application/json';
@@ -3137,7 +3144,15 @@
         Object.assign(h, extra);
       }
       if (token) h['X-Agent-Token'] = token;
+      if (authToken) h['Authorization'] = 'Bearer ' + authToken;
       return h;
+    }
+
+    // ── 退出登录 ──
+    function logout() {
+      localStorage.removeItem('auth_token');
+      document.cookie = 'auth_token=; path=/; max-age=0';
+      window.location.href = '/login.html';
     }
 
   </script>
@@ -3251,6 +3266,10 @@
         <button onclick="switchPanel('settings')" class="text-xs text-slate-400 hover:text-slate-200 border border-default px-2.5 py-0.5 rounded-full bg-white/[0.01] flex items-center gap-1">
           <i data-lucide="settings" class="w-3 h-3"></i>
           系统设置
+        </button>
+        <button onclick="logout()" class="text-xs text-slate-400 hover:text-red-400 border border-default px-2.5 py-0.5 rounded-full bg-white/[0.01] flex items-center gap-1 transition-colors">
+          <i data-lucide="log-out" class="w-3 h-3"></i>
+          退出登录
         </button>
         <a id="api-docs-link" href="#" target="_blank" class="text-xs text-slate-600 hover:text-slate-400 font-semibold hover:underline">
           API
@@ -4491,59 +4510,72 @@
   <!-- Main JavaScript Logic -->
   <script>
     // ==================== FRONTEND SERVICE LAYER ====================
+    // 统一为所有 API 请求附带 Authorization Bearer token
+    function _apiFetch(url, options = {}) {
+      const authToken = localStorage.getItem('auth_token') || '';
+      if (!options.headers) options.headers = {};
+      if (authToken && !options.headers['Authorization']) {
+        options.headers['Authorization'] = 'Bearer ' + authToken;
+      }
+      return fetch(url, options).then(res => {
+        if (res.status === 401) { logout(); throw new Error('Unauthorized'); }
+        return res;
+      });
+    }
+
     const ApiService = {
       async getStatus() {
-        const response = await fetch(`${API_BASE}/status`);
+        const response = await _apiFetch(`${API_BASE}/status`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async getStats() {
-        const response = await fetch(`${API_BASE}/api/stats`);
+        const response = await _apiFetch(`${API_BASE}/api/stats`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async getRuns() {
-        const response = await fetch(`${API_BASE}/api/runs`);
+        const response = await _apiFetch(`${API_BASE}/api/runs`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async getRunArticles(runId) {
-        const response = await fetch(`${API_BASE}/api/runs/${runId}/articles`);
+        const response = await _apiFetch(`${API_BASE}/api/runs/${runId}/articles`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async getFeeds() {
-        const response = await fetch(`${API_BASE}/api/feeds`);
+        const response = await _apiFetch(`${API_BASE}/api/feeds`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async getFilterConfig() {
-        const response = await fetch(`${API_BASE}/api/filter-config`);
+        const response = await _apiFetch(`${API_BASE}/api/filter-config`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async getChannelsConfig() {
-        const response = await fetch(`${API_BASE}/api/channels-config`);
+        const response = await _apiFetch(`${API_BASE}/api/channels-config`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async startRun() {
-        const response = await fetch(`${API_BASE}/api/run/start`, { method: 'POST' });
+        const response = await _apiFetch(`${API_BASE}/api/run/start`, { method: 'POST' });
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async getRunStatus(runId) {
-        const response = await fetch(`${API_BASE}/api/run/${runId}/status`);
+        const response = await _apiFetch(`${API_BASE}/api/run/${runId}/status`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async getSchedulerConfig() {
-        const response = await fetch(`${API_BASE}/config/scheduler`);
+        const response = await _apiFetch(`${API_BASE}/config/scheduler`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async updateSchedulerConfig(payload) {
-        const response = await fetch(`${API_BASE}/config/scheduler`, {
+        const response = await _apiFetch(`${API_BASE}/config/scheduler`, {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify(payload)
@@ -4553,12 +4585,12 @@
       },
       async getDedupRecords(page, limit) {
         const pageSize = limit;
-        const response = await fetch(`${API_BASE}/dedup?page=${page}&page_size=${pageSize}`);
+        const response = await _apiFetch(`${API_BASE}/dedup?page=${page}&page_size=${pageSize}`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async deleteDedupRecord(url) {
-        const response = await fetch(`${API_BASE}/dedup?url=${encodeURIComponent(url)}`, {
+        const response = await _apiFetch(`${API_BASE}/dedup?url=${encodeURIComponent(url)}`, {
           method: 'DELETE',
           headers: authHeaders()
         });
@@ -4566,7 +4598,7 @@
         return await response.json();
       },
       async clearAllDedup() {
-        const response = await fetch(`${API_BASE}/dedup/all`, {
+        const response = await _apiFetch(`${API_BASE}/dedup/all`, {
           method: 'DELETE',
           headers: authHeaders()
         });
@@ -4574,12 +4606,12 @@
         return await response.json();
       },
       async getNotificationConfig() {
-        const response = await fetch(`${API_BASE}/config/notification`);
+        const response = await _apiFetch(`${API_BASE}/config/notification`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         return await response.json();
       },
       async updateNotificationConfig(payload) {
-        const response = await fetch(`${API_BASE}/config/notification`, {
+        const response = await _apiFetch(`${API_BASE}/config/notification`, {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify(payload)
@@ -5168,7 +5200,7 @@
 
     async function fetchRecentBriefs() {
       try {
-        const response = await fetch(`${API_BASE}/history?limit=100`);
+        const response = await _apiFetch(`${API_BASE}/history?limit=100`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
 
@@ -5228,7 +5260,7 @@
       if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-500 font-sans">加载中...</td></tr>';
 
       try {
-        const response = await fetch(`${API_BASE}/api/token-stats`);
+        const response = await _apiFetch(`${API_BASE}/api/token-stats`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
 
@@ -5490,7 +5522,7 @@
     // ==================== PANEL 2: HISTORY ====================
     async function fetchHistory() {
       try {
-        const response = await fetch(`${API_BASE}/history?limit=50`);
+        const response = await _apiFetch(`${API_BASE}/history?limit=50`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
 
@@ -5692,7 +5724,7 @@
     // ==================== PANEL 3: FEEDS ====================
     async function fetchFeeds() {
       try {
-        const response = await fetch(`${API_BASE}/feeds`);
+        const response = await _apiFetch(`${API_BASE}/feeds`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const feeds = await response.json();
 
@@ -5854,7 +5886,7 @@
       }
 
       try {
-        const response = await fetch(
+        const response = await _apiFetch(
           `${API_BASE}/feeds/${encodeURIComponent(originalUrl)}`,
           {
             method: 'PATCH',
@@ -5877,7 +5909,7 @@
       const newState = !toggleDiv.classList.contains('on');
       const feedUrl = feedName;
       try {
-        const response = await fetch(
+        const response = await _apiFetch(
           `${API_BASE}/feeds/${encodeURIComponent(feedUrl)}?enabled=${newState}`,
           {
             method: 'PUT',
@@ -5951,7 +5983,7 @@
       }
 
       try {
-        const response = await fetch(`${API_BASE}/feeds`, {
+        const response = await _apiFetch(`${API_BASE}/feeds`, {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify(feedBody)
@@ -5975,7 +6007,7 @@
       if (!confirm(`您确定要删除信源 [${feedName}] 吗？`)) return;
 
       try {
-        const response = await fetch(`${API_BASE}/feeds/${encodeURIComponent(feedName)}`, {
+        const response = await _apiFetch(`${API_BASE}/feeds/${encodeURIComponent(feedName)}`, {
           method: 'DELETE',
           headers: authHeaders()
         });
@@ -5991,7 +6023,7 @@
     // ==================== PANEL 4: FILTER ====================
     async function fetchFilterConfig() {
       try {
-        const response = await fetch(`${API_BASE}/config/filter`);
+        const response = await _apiFetch(`${API_BASE}/config/filter`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
 
@@ -6274,7 +6306,7 @@
       const searchVal = document.getElementById('log-search-input')?.value.trim() || '';
 
       try {
-        const response = await fetch(`${API_BASE}/api/logs?lines=${logLines}&level=${level}&keyword=${encodeURIComponent(searchVal)}`);
+        const response = await _apiFetch(`${API_BASE}/api/logs?lines=${logLines}&level=${level}&keyword=${encodeURIComponent(searchVal)}`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
 
@@ -6475,7 +6507,7 @@
       if (container) container.innerHTML = '<div class="text-center py-12 text-slate-500 font-sans">加载中…</div>';
 
       try {
-        const response = await fetch(`${API_BASE}/dedup?page=${page}&page_size=${pageSize}`);
+        const response = await _apiFetch(`${API_BASE}/dedup?page=${page}&page_size=${pageSize}`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
 
@@ -6585,7 +6617,7 @@
 
     async function deleteDedupRecord(url, localIndex) {
       try {
-        const response = await fetch(`${API_BASE}/dedup?url=${encodeURIComponent(url)}`, {
+        const response = await _apiFetch(`${API_BASE}/dedup?url=${encodeURIComponent(url)}`, {
           method: 'DELETE',
           headers: authHeaders()
         });
@@ -6622,7 +6654,7 @@
     async function confirmClearDedupAll() {
       closeClearDedupModal();
       try {
-        const response = await fetch(`${API_BASE}/dedup/all`, {
+        const response = await _apiFetch(`${API_BASE}/dedup/all`, {
           method: 'DELETE',
           headers: authHeaders()
         });
@@ -6637,7 +6669,7 @@
 
     async function unlockDeduplicationDirect(url) {
       try {
-        const response = await fetch(`${API_BASE}/dedup?url=${encodeURIComponent(url)}`, {
+        const response = await _apiFetch(`${API_BASE}/dedup?url=${encodeURIComponent(url)}`, {
           method: 'DELETE',
           headers: authHeaders()
         });
@@ -6726,7 +6758,7 @@
       }
 
       try {
-        const response = await fetch(`${API_BASE}/api/settings`);
+        const response = await _apiFetch(`${API_BASE}/api/settings`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
 
@@ -7044,7 +7076,7 @@
       };
 
       try {
-        const response = await fetch(`${API_BASE}/config/notification`, {
+        const response = await _apiFetch(`${API_BASE}/config/notification`, {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify(payload)
@@ -7190,7 +7222,7 @@
       if (badge && !isReload) badge.textContent = "正在获取...";
 
       try {
-        const response = await fetch(`${API_BASE}/skill/info`, {
+        const response = await _apiFetch(`${API_BASE}/skill/info`, {
           method: 'GET',
           headers: authHeaders()
         });
@@ -7296,7 +7328,7 @@
       }
       
       try {
-        const response = await fetch(`${API_BASE}/skill/set-dir`, {
+        const response = await _apiFetch(`${API_BASE}/skill/set-dir`, {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({ skill_dir: skillDir })
@@ -7334,7 +7366,7 @@
       if (container) container.innerHTML = '<div class="text-center py-8 text-xs text-slate-500 font-sans">正在加载去重文章...</div>';
 
       try {
-        const response = await fetch(`${API_BASE}/api/dedup`);
+        const response = await _apiFetch(`${API_BASE}/api/dedup`);
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
         
@@ -7482,7 +7514,7 @@
       loadSubtitle.textContent = `抓取并清洗网页正文，共 ${combinedUrls.length} 个链接...`;
 
       try {
-        const response = await fetch(`${API_BASE}/skill/compose`, {
+        const response = await _apiFetch(`${API_BASE}/skill/compose`, {
           method: 'POST',
           headers: authHeaders(),
           body: JSON.stringify({ urls: combinedUrls })
