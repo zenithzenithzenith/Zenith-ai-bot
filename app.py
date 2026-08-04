@@ -108,6 +108,7 @@ def _generate_activation_code() -> str:
 # 白名单路径前缀（无需 Token）
 _AUTH_WHITELIST = [
     "/login.html",
+    "/photo/",
     "/api/auth/",
     "/api/admin/",
     "/docs",
@@ -209,6 +210,15 @@ def login_page():
     if os.path.exists(login_path):
         return FileResponse(login_path)
     return JSONResponse(status_code=404, content={"ok": False, "error": "login.html not found"})
+
+
+@app.get("/photo/{filename}")
+def serve_photo(filename: str):
+    """提供 photo 目录下的静态图片资源"""
+    file_path = os.path.join(BASE_DIR, "photo", filename)
+    if os.path.exists(file_path) and os.path.isfile(file_path):
+        return FileResponse(file_path)
+    return JSONResponse(status_code=404, content={"ok": False, "error": "File not found"})
 
 
 @app.get("/")

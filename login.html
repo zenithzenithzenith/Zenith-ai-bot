@@ -3,491 +3,481 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Zenith AI Bot - Login</title>
+  <title>Zenith AI Bot — 登录</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --primary: #6366f1;
-      --primary-hover: #8b5cf6;
-      --text-main: #ffffff;
-      --text-muted: rgba(255, 255, 255, 0.6);
-      --glass-bg: rgba(255, 255, 255, 0.05);
-      --glass-border: rgba(255, 255, 255, 0.1);
-      --glass-input: rgba(255, 255, 255, 0.08);
-    }
-    
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
+      --font: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      --blue-deep: #0b2466;
+      --blue-mid: #1a47a8;
+      --blue-vivid: #1f5ce6;
+      --card-bg: rgba(18,56,160,0.92);
+      --white10: rgba(255,255,255,0.10);
+      --white18: rgba(255,255,255,0.18);
+      --white28: rgba(255,255,255,0.28);
+      --white40: rgba(255,255,255,0.40);
+      --input-bg: rgba(255,255,255,0.08);
     }
 
+    html, body {
+      width: 100%; height: 100%;
+      font-family: var(--font);
+      overflow: hidden;
+    }
+
+    /* ─────────────────────────────────────────
+       BACKGROUND IMAGE (背景图)
+    ───────────────────────────────────────── */
     body {
-      min-height: 100vh;
-      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
-      background-size: 400% 400%;
-      animation: gradientShift 8s ease infinite;
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--text-main);
-      overflow: hidden;
-      position: relative;
+      background: #0e2756;
+      background-image: url('photo/登录界面背景图.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
     }
 
-    /* Animated orbs for visual depth */
-    body::before, body::after {
+    .bg-layer {
+      display: none;
+    }
+
+    /* ─────────────────────────────────────────
+       STACKED PLATE CONTAINERS  (层叠纸板卡片)
+    ───────────────────────────────────────── */
+    .card-stack {
+      position: relative;
+      z-index: 100;
+      width: 400px;
+      max-width: 92vw;
+      animation: cardEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes cardEntrance {
+      from { opacity: 0; transform: translateY(24px) scale(0.96); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .plate {
+      position: absolute;
+      inset: 0;
+      border-radius: 44px;
+      transform-origin: center center;
+    }
+    .plate-3 {
+      inset: -26px -20px;
+      background: rgba(220,236,255,0.28);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border-radius: 48px;
+      transform: rotate(-4.5deg) translateY(8px);
+      box-shadow: 0 18px 48px rgba(5,18,55,0.40);
+      z-index: 98;
+    }
+    .plate-2 {
+      inset: -14px -10px;
+      background: rgba(240,248,255,0.46);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border-radius: 46px;
+      transform: rotate(3deg) translateY(4px);
+      box-shadow: 0 14px 36px rgba(5,18,55,0.35);
+      z-index: 99;
+    }
+
+    .card-main {
+      position: relative;
+      background: linear-gradient(160deg,#1444b0 0%,#0e2e8a 55%,#091d6e 100%);
+      border-radius: 40px;
+      padding: 40px 36px 32px;
+      box-shadow:
+        0 24px 64px rgba(5,18,55,0.60),
+        inset 0 1px 0 rgba(255,255,255,0.18),
+        inset 0 -1px 0 rgba(0,0,0,0.12);
+      border: 1px solid rgba(255,255,255,0.13);
+      overflow: hidden;
+      z-index: 100;
+    }
+    .card-main::before {
       content: '';
       position: absolute;
-      border-radius: 50%;
-      filter: blur(80px);
-      z-index: 0;
-      opacity: 0.5;
-    }
-    body::before {
-      width: 300px;
-      height: 300px;
-      background: var(--primary);
-      top: 10%;
-      left: 15%;
-      animation: float1 10s infinite ease-in-out alternate;
-    }
-    body::after {
-      width: 250px;
-      height: 250px;
-      background: var(--primary-hover);
-      bottom: 10%;
-      right: 15%;
-      animation: float2 12s infinite ease-in-out alternate;
-    }
-
-    @keyframes gradientShift {
-      0%, 100% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-    }
-    @keyframes float1 {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(30px, 50px) scale(1.1); }
-    }
-    @keyframes float2 {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(-40px, -30px) scale(1.2); }
-    }
-    @keyframes cardEntrance {
-      from { opacity: 0; transform: translateY(30px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .card {
-      position: relative;
-      z-index: 1;
-      width: 400px;
-      max-width: 90vw;
-      background: var(--glass-bg);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid var(--glass-border);
-      border-radius: 24px;
-      padding: 40px 30px;
-      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-      animation: cardEntrance 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-    }
-
-    .logo {
-      text-align: center;
-      font-size: 24px;
-      font-weight: 700;
-      margin-bottom: 30px;
-      background: linear-gradient(to right, #fff, #a5b4fc);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      letter-spacing: 1px;
-    }
-
-    /* Tabs */
-    .tabs {
-      display: flex;
-      position: relative;
-      margin-bottom: 25px;
-      border-bottom: 1px solid var(--glass-border);
-    }
-    .tab {
-      flex: 1;
-      text-align: center;
-      padding: 10px 0;
-      cursor: pointer;
-      font-weight: 600;
-      color: var(--text-muted);
-      transition: color 0.3s;
-    }
-    .tab.active {
-      color: var(--text-main);
-    }
-    .tab-indicator {
-      position: absolute;
-      bottom: -1px;
-      left: 0;
-      width: 50%;
-      height: 2px;
-      background: var(--primary);
-      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .form-container {
-      position: relative;
-      overflow: hidden;
-    }
-    .form-view {
-      display: none;
-      animation: fadeIn 0.4s ease forwards;
-    }
-    .form-view.active {
-      display: block;
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    /* Inputs */
-    .input-group {
-      position: relative;
-      margin-bottom: 20px;
-    }
-    .input-group input {
-      width: 100%;
-      padding: 16px 16px 12px;
-      background: var(--glass-input);
-      border: 1px solid transparent;
-      border-radius: 12px;
-      color: var(--text-main);
-      font-size: 15px;
-      outline: none;
-      transition: border-color 0.3s;
-    }
-    .input-group input:focus {
-      border-color: var(--primary);
-    }
-    .input-group label {
-      position: absolute;
-      left: 16px;
-      top: 14px;
-      color: var(--text-muted);
-      font-size: 15px;
+      top: -60px; right: -60px;
+      width: 220px; height: 220px;
+      background: radial-gradient(circle,rgba(80,140,255,0.22) 0%,transparent 70%);
       pointer-events: none;
-      transition: 0.2s ease all;
     }
-    .input-group input:focus ~ label,
-    .input-group input:not(:placeholder-shown) ~ label {
-      top: 4px;
-      font-size: 11px;
-      color: var(--primary);
-    }
-    
-    .pwd-toggle {
+    .card-main::after {
+      content: '';
       position: absolute;
-      right: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      cursor: pointer;
-      font-size: 16px;
-      padding: 4px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 2;
+      bottom: -40px; left: -40px;
+      width: 180px; height: 180px;
+      background: radial-gradient(circle,rgba(60,100,220,0.18) 0%,transparent 70%);
+      pointer-events: none;
     }
 
-    /* Buttons */
-    .btn {
-      width: 100%;
-      padding: 14px;
-      background: linear-gradient(135deg, var(--primary), var(--primary-hover));
-      color: white;
-      border: none;
-      border-radius: 12px;
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.2s, box-shadow 0.2s;
+    /* ─────────────────────────────────────────
+       HEADER & LOGO
+    ───────────────────────────────────────── */
+    .card-header {
+      text-align: center;
+      margin-bottom: 24px;
+      position: relative; z-index: 1;
+    }
+    .brand-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: 0.4px;
       display: flex;
-      justify-content: center;
       align-items: center;
+      justify-content: center;
       gap: 8px;
     }
-    .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
-    }
-    .btn:disabled {
-      opacity: 0.7;
-      cursor: not-allowed;
-      transform: none;
+    .brand-star {
+      font-size: 16px;
+      color: #89b4ff;
+      display: inline-flex;
     }
 
+    /* ─────────────────────────────────────────
+       TAB SWITCHER
+    ───────────────────────────────────────── */
+    .tab-bar {
+      display: flex;
+      background: rgba(0,0,0,0.22);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 24px;
+      position: relative; z-index: 1;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 0;
+      border: none;
+      background: transparent;
+      border-radius: 9px;
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.50);
+      cursor: pointer;
+      transition: all 250ms cubic-bezier(0.16,1,0.3,1);
+    }
+    .tab-btn.active {
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.18);
+    }
+
+    /* ─────────────────────────────────────────
+       FORM FIELDS & INPUTS
+    ───────────────────────────────────────── */
+    .form-body {
+      position: relative; z-index: 1;
+    }
+    .form-panel { display: flex; flex-direction: column; gap: 12px; }
+    .form-panel.hidden { display: none; }
+
+    .input-wrapper {
+      position: relative;
+      width: 100%;
+    }
+    .field-input {
+      width: 100%;
+      padding: 13px 16px;
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px;
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 400;
+      color: #fff;
+      outline: none;
+      transition: border-color 200ms ease, background 200ms ease, box-shadow 200ms ease;
+      -webkit-appearance: none;
+    }
+    .field-input::placeholder { color: rgba(255,255,255,0.38); }
+    .field-input:focus {
+      background: rgba(255,255,255,0.14);
+      border-color: rgba(255,255,255,0.32);
+      box-shadow: 0 0 0 4px rgba(100,160,255,0.12);
+    }
+    .pwd-toggle {
+      position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: rgba(255,255,255,0.40);
+      cursor: pointer; font-size: 15px; padding: 4px;
+      display: flex; align-items: center; justify-content: center; z-index: 2;
+      transition: color 0.2s;
+    }
+    .pwd-toggle:hover { color: rgba(255,255,255,0.85); }
+
+    /* ─────────────────────────────────────────
+       SUBMIT BUTTON & SPINNER
+    ───────────────────────────────────────── */
+    .btn-submit {
+      width: 100%;
+      padding: 14px;
+      margin-top: 4px;
+      border: none;
+      border-radius: 12px;
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(90deg,#2563ff 0%,#1a4fe8 100%);
+      box-shadow: 0 4px 18px rgba(30,80,230,0.38), inset 0 1px 0 rgba(255,255,255,0.22);
+      transition: transform 150ms cubic-bezier(0.16,1,0.3,1),
+                 box-shadow 200ms ease,
+                 filter 150ms ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-submit:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 6px 24px rgba(30,80,230,0.50), inset 0 1px 0 rgba(255,255,255,0.26);
+      transform: translateY(-1px);
+    }
+    .btn-submit:active { transform: translateY(1px); filter: brightness(0.96); }
+    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
     .spinner {
-      display: none;
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(255,255,255,0.3);
-      border-radius: 50%;
-      border-top-color: white;
+      display: none; width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.30);
+      border-radius: 50%; border-top-color: white;
       animation: spin 1s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Footer */
-    .footer {
+    /* ─────────────────────────────────────────
+       FOOTER & ADMIN ENTRY
+    ───────────────────────────────────────── */
+    .card-footer {
       text-align: center;
-      margin-top: 20px;
-    }
-    .copyright {
-      font-size: 11px;
-      color: rgba(255, 255, 255, 0.2);
-      cursor: default;
-      user-select: none;
+      margin-top: 22px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.32);
+      letter-spacing: 0.5px;
+      position: relative; z-index: 1;
     }
     .admin-link {
       display: none;
       margin-top: 8px;
       font-size: 12px;
-      color: var(--text-muted);
-      text-decoration: none;
-      animation: fadeIn 1s;
+      color: rgba(255,255,255,0.35);
       cursor: pointer;
+      transition: color 0.2s;
     }
-    .admin-link:hover { color: var(--primary); }
+    .admin-link:hover { color: rgba(255,255,255,0.80); }
 
-    /* Admin Modal */
+    /* ─────────────────────────────────────────
+       ADMIN MODAL
+    ───────────────────────────────────────── */
     .modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.6);
-      backdrop-filter: blur(10px);
-      z-index: 100;
-      align-items: center;
-      justify-content: center;
+      display: none; position: fixed; inset: 0;
+      background: rgba(5,15,40,0.65); backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      z-index: 100; align-items: center; justify-content: center;
     }
     .modal-card {
-      width: 600px;
-      max-width: 95vw;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      border-radius: 20px;
-      padding: 30px;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+      width: 600px; max-width: 95vw;
+      background: linear-gradient(160deg, #1444b0 0%, #0e2e8a 60%, #091d6e 100%);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 24px; padding: 32px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.50);
+      color: #fff;
     }
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 20px;
-    }
-    .modal-header h3 { margin: 0; font-size: 18px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+    .modal-header h3 { margin: 0; font-size: 18px; font-weight: 600; }
     .close-btn {
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      font-size: 20px;
-      cursor: pointer;
+      background: none; border: none; color: rgba(255,255,255,0.45);
+      font-size: 22px; cursor: pointer; transition: color 0.2s;
     }
-    
+    .close-btn:hover { color: white; }
     .admin-panel { display: none; }
-    .gen-section {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 20px;
-      align-items: center;
-    }
+    .gen-section { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
+    .gen-section span { font-size: 14px; color: rgba(255,255,255,0.65); }
     .count-btn {
-      padding: 6px 12px;
-      background: var(--glass-input);
-      border: 1px solid var(--glass-border);
-      color: white;
-      border-radius: 8px;
-      cursor: pointer;
+      padding: 6px 14px; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.60);
+      border-radius: 10px; cursor: pointer; font-family: var(--font);
+      font-size: 13px; transition: background 0.2s, color 0.2s;
     }
-    .count-btn.active {
-      background: var(--primary);
-      border-color: var(--primary);
-    }
-    
-    .table-container {
-      overflow-x: auto;
-      background: rgba(0,0,0,0.2);
-      border-radius: 12px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-    th, td {
-      padding: 12px 16px;
-      text-align: left;
-      border-bottom: 1px solid var(--glass-border);
-    }
-    th { color: var(--text-muted); font-weight: 500; }
+    .count-btn.active { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.30); color: white; }
+    .count-btn:hover { background: rgba(255,255,255,0.12); }
+    .table-container { overflow-x: auto; background: rgba(0,0,0,0.18); border-radius: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    th { color: rgba(255,255,255,0.45); font-weight: 500; font-size: 13px; }
+    td { color: rgba(255,255,255,0.85); }
     .copy-btn {
-      background: var(--glass-input);
-      border: 1px solid var(--glass-border);
-      color: white;
-      padding: 4px 8px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 12px;
+      background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.14);
+      color: white; padding: 4px 10px; border-radius: 8px; cursor: pointer;
+      font-size: 12px; font-family: var(--font); transition: background 0.2s;
     }
-    .copy-btn:hover { background: var(--primary); }
+    .copy-btn:hover { background: rgba(255,255,255,0.22); }
 
-    /* Toast */
+    /* ─────────────────────────────────────────
+       TOAST NOTIFICATIONS
+    ───────────────────────────────────────── */
     .toast-container {
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      z-index: 1000;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      position: fixed; top: 20px; right: 20px; z-index: 1000;
+      display: flex; flex-direction: column; gap: 10px;
     }
     .toast {
-      background: rgba(20, 20, 20, 0.9);
-      backdrop-filter: blur(10px);
-      border-left: 4px solid var(--primary);
-      color: white;
-      padding: 12px 20px;
-      border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-      transform: translateX(120%);
-      transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+      background: rgba(13,46,138,0.92); backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-left: 4px solid #2563ff; color: white; padding: 12px 20px;
+      border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.30);
+      transform: translateX(120%); transition: transform 0.4s cubic-bezier(0.16,1,0.3,1); font-size: 14px;
     }
     .toast.show { transform: translateX(0); }
-    .toast.error { border-left-color: #ef4444; }
-    .toast.success { border-left-color: #10b981; }
+    .toast.error { border-left-color: #ef4444; background: rgba(80,15,20,0.92); }
+    .toast.success { border-left-color: #10b981; background: rgba(10,65,45,0.92); }
 
+    @media (max-width: 480px) {
+      .card-main { padding: 32px 24px 28px; }
+      .card-stack { width: 340px; }
+    }
   </style>
 </head>
 <body>
 
+  <!-- Toast 通知容器 -->
   <div class="toast-container" id="toast-container"></div>
 
-  <div class="card">
-    <div class="logo">✦ Zenith AI Bot</div>
-    
-    <div class="tabs">
-      <div class="tab active" onclick="switchTab('login')">登录</div>
-      <div class="tab" onclick="switchTab('register')">注册</div>
-      <div class="tab-indicator" id="tab-indicator"></div>
-    </div>
+  <!-- ══════════════════════════════════════════════════
+       BACKGROUND IMAGE (背景图)
+  ════════════════════════════════════════════════════ -->
+  <div class="bg-layer"></div>
 
-    <div class="form-container">
-      <!-- Login Form -->
-      <div id="login-form" class="form-view active">
-        <div class="input-group">
-          <input type="text" id="login-username" placeholder=" " autocomplete="off">
-          <label>用户名</label>
-        </div>
-        <div class="input-group">
-          <input type="password" id="login-password" placeholder=" ">
-          <label>密码</label>
-          <button type="button" class="pwd-toggle" onclick="togglePwd('login-password')">👁️</button>
-        </div>
-        <button class="btn" id="login-btn" onclick="doLogin()">
-          <span>登录</span>
-          <div class="spinner" id="login-spinner"></div>
-        </button>
+  <!-- ══════════════════════════════════════════════════
+       LOGIN CARD  (3层堆叠纸板卡片)
+  ════════════════════════════════════════════════════ -->
+  <div class="card-stack">
+
+    <!-- 背衬板 3（最底，旋转 -4.5°） -->
+    <div class="plate plate-3"></div>
+    <!-- 背衬板 2（中间，旋转 +3°） -->
+    <div class="plate plate-2"></div>
+
+    <!-- 主卡片 -->
+    <div class="card-main">
+
+      <!-- 品牌标题 -->
+      <div class="card-header">
+        <h1 class="brand-title">
+          <span class="brand-star">✦</span>
+          Zenith AI Bot
+        </h1>
       </div>
 
-      <!-- Register Form -->
-      <div id="reg-form" class="form-view">
-        <div class="input-group">
-          <input type="text" id="reg-code" placeholder=" " autocomplete="off">
-          <label>激活码</label>
-        </div>
-        <div class="input-group">
-          <input type="text" id="reg-username" placeholder=" " autocomplete="off">
-          <label>用户名</label>
-        </div>
-        <div class="input-group">
-          <input type="password" id="reg-password" placeholder=" ">
-          <label>密码</label>
-          <button type="button" class="pwd-toggle" onclick="togglePwd('reg-password')">👁️</button>
-        </div>
-        <button class="btn" id="reg-btn" onclick="doRegister()">
-          <span>激活注册</span>
-          <div class="spinner" id="reg-spinner"></div>
-        </button>
+      <!-- 登录/注册 Tab 切换 -->
+      <div class="tab-bar">
+        <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">登录</button>
+        <button class="tab-btn" id="tab-register" onclick="switchTab('register')">注册</button>
+      </div>
+
+      <!-- 表单区 -->
+      <div class="form-body">
+
+        <!-- 登录表单 -->
+        <form class="form-panel" id="form-login" onsubmit="event.preventDefault(); doLogin();">
+          <div class="input-wrapper">
+            <input class="field-input" type="text" id="login-username" placeholder="用户名" autocomplete="username" required>
+          </div>
+          <div class="input-wrapper">
+            <input class="field-input" type="password" id="login-password" placeholder="密码" autocomplete="current-password" required>
+            <button type="button" class="pwd-toggle" onclick="togglePwd('login-password')" title="显示/隐藏密码">&#128065;</button>
+          </div>
+          <button type="submit" class="btn-submit" id="login-btn">
+            <span>登录</span>
+            <div class="spinner" id="login-spinner"></div>
+          </button>
+        </form>
+
+        <!-- 注册表单 (含激活码) -->
+        <form class="form-panel hidden" id="form-register" onsubmit="event.preventDefault(); doRegister();">
+          <div class="input-wrapper">
+            <input class="field-input" type="text" id="reg-code" placeholder="激活码" autocomplete="off" required>
+          </div>
+          <div class="input-wrapper">
+            <input class="field-input" type="text" id="reg-username" placeholder="用户名" autocomplete="username" required>
+          </div>
+          <div class="input-wrapper">
+            <input class="field-input" type="password" id="reg-password" placeholder="密码" autocomplete="new-password" required>
+            <button type="button" class="pwd-toggle" onclick="togglePwd('reg-password')" title="显示/隐藏密码">&#128065;</button>
+          </div>
+          <button type="submit" class="btn-submit" id="reg-btn">
+            <span>激活注册</span>
+            <div class="spinner" id="reg-spinner"></div>
+          </button>
+        </form>
+
+      </div>
+
+      <!-- 页脚 -->
+      <div class="card-footer">
+        <div id="copyright-text">&copy; Zenith</div>
+        <div class="admin-link" id="admin-entry" onclick="openAdminModal()">&#9881; 管理端</div>
       </div>
     </div>
 
-    <div class="footer">
-      <div class="copyright" id="copyright-text">© Zenith</div>
-      <div class="admin-link" id="admin-entry" onclick="openAdminModal()">⚙ 管理端</div>
-    </div>
   </div>
 
-  <!-- Admin Modal -->
+  <!-- ══════════════════════════════════════════════════
+       ADMIN MODAL (隐藏管理员面板)
+  ════════════════════════════════════════════════════ -->
   <div class="modal-overlay" id="admin-modal">
     <div class="modal-card">
       <div class="modal-header">
         <h3>管理控制台</h3>
-        <button class="close-btn" onclick="closeAdminModal()">×</button>
+        <button class="close-btn" onclick="closeAdminModal()">&times;</button>
       </div>
-      
-      <!-- Master Key Auth -->
+
       <div id="admin-auth-section">
-        <div class="input-group">
-          <input type="password" id="master-key-input" placeholder=" ">
-          <label>Master Key</label>
+        <div class="input-wrapper" style="margin-bottom: 16px;">
+          <input class="field-input" type="password" id="master-key-input" placeholder="Master Key">
         </div>
-        <button class="btn" id="verify-btn" onclick="verifyMasterKey()">
+        <button class="btn-submit" id="verify-btn" onclick="verifyMasterKey()">
           <span>验证</span>
           <div class="spinner" id="verify-spinner"></div>
         </button>
       </div>
 
-      <!-- Admin Panel -->
       <div id="admin-panel-section" class="admin-panel">
         <div class="gen-section">
-          <span style="font-size:14px;color:var(--text-muted)">生成数量:</span>
+          <span>生成数量:</span>
           <button class="count-btn active" onclick="setCount(1)">1</button>
           <button class="count-btn" onclick="setCount(5)">5</button>
           <button class="count-btn" onclick="setCount(10)">10</button>
-          <button class="btn" style="width:auto;padding:8px 16px;margin-left:auto" onclick="triggerGenerate()">生成激活码</button>
+          <button class="btn-submit" style="width:auto;padding:8px 16px;margin-left:auto;margin-top:0;" onclick="triggerGenerate()">生成激活码</button>
         </div>
-        
         <div class="table-container">
           <table>
-            <thead>
-              <tr>
-                <th>激活码</th>
-                <th>状态</th>
-                <th>注册用户</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody id="codes-tbody">
-              <!-- Rendered via JS -->
-            </tbody>
+            <thead><tr><th>激活码</th><th>状态</th><th>注册用户</th><th>操作</th></tr></thead>
+            <tbody id="codes-tbody"></tbody>
           </table>
         </div>
       </div>
-
     </div>
   </div>
 
   <script>
     const API_BASE = (window.location.protocol === 'file:' || !window.location.port)
-      ? 'http://127.0.0.1:8000'
-      : window.location.origin;
-
+      ? 'http://127.0.0.1:8000' : window.location.origin;
     let selectedCount = 1;
 
-    // Admin detection
+    // URL 检测显示管理端
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('admin') === 'setup') {
       document.getElementById('admin-entry').style.display = 'block';
@@ -499,60 +489,43 @@
       toast.className = `toast ${type}`;
       toast.innerText = msg;
       container.appendChild(toast);
-      
-      // trigger animation
       setTimeout(() => toast.classList.add('show'), 10);
-      
-      setTimeout(() => {
-        toast.classList.remove('show');
-        setTimeout(() => toast.remove(), 300);
-      }, 3000);
+      setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 400); }, 3000);
     }
 
     function switchTab(tab) {
       const isLogin = tab === 'login';
-      document.querySelectorAll('.tab').forEach((el, i) => {
-        el.classList.toggle('active', (i===0 && isLogin) || (i===1 && !isLogin));
-      });
-      document.getElementById('tab-indicator').style.transform = isLogin ? 'translateX(0)' : 'translateX(100%)';
-      
-      document.getElementById('login-form').classList.toggle('active', isLogin);
-      document.getElementById('reg-form').classList.toggle('active', !isLogin);
+      document.getElementById('tab-login').classList.toggle('active', isLogin);
+      document.getElementById('tab-register').classList.toggle('active', !isLogin);
+      document.getElementById('form-login').classList.toggle('hidden', !isLogin);
+      document.getElementById('form-register').classList.toggle('hidden', isLogin);
     }
 
     function togglePwd(id) {
       const el = document.getElementById(id);
-      if (el.type === 'password') {
-        el.type = 'text';
-      } else {
-        el.type = 'password';
+      if (el) {
+        el.type = el.type === 'password' ? 'text' : 'password';
       }
     }
 
     function setBtnLoading(btnId, spinnerId, loading) {
       const btn = document.getElementById(btnId);
+      if (!btn) return;
       const span = btn.querySelector('span');
       const spinner = document.getElementById(spinnerId);
       btn.disabled = loading;
-      if (loading) {
-        span.style.display = 'none';
-        spinner.style.display = 'block';
-      } else {
-        span.style.display = 'block';
-        spinner.style.display = 'none';
-      }
+      if (span) span.style.display = loading ? 'none' : 'inline-block';
+      if (spinner) spinner.style.display = loading ? 'inline-block' : 'none';
     }
 
     async function doLogin() {
       const username = document.getElementById('login-username').value.trim();
       const password = document.getElementById('login-password').value;
       if (!username || !password) { showToast('请填写完整信息', 'error'); return; }
-      
       setBtnLoading('login-btn', 'login-spinner', true);
       try {
         const res = await fetch(`${API_BASE}/api/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username, password })
         });
         const data = await res.json();
@@ -560,14 +533,9 @@
           localStorage.setItem('auth_token', data.token);
           document.cookie = `auth_token=${data.token}; path=/; max-age=${7*24*3600}`;
           window.location.href = '/';
-        } else {
-          showToast(data.error || '登录失败', 'error');
-        }
-      } catch(e) { 
-        showToast('网络错误', 'error'); 
-      } finally {
-        setBtnLoading('login-btn', 'login-spinner', false);
-      }
+        } else { showToast(data.error || '登录失败', 'error'); }
+      } catch(e) { showToast('网络错误', 'error'); }
+      finally { setBtnLoading('login-btn', 'login-spinner', false); }
     }
 
     async function doRegister() {
@@ -575,12 +543,10 @@
       const username = document.getElementById('reg-username').value.trim();
       const password = document.getElementById('reg-password').value;
       if (!code || !username || !password) { showToast('请填写完整信息', 'error'); return; }
-      
       setBtnLoading('reg-btn', 'reg-spinner', true);
       try {
         const res = await fetch(`${API_BASE}/api/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code, username, password })
         });
         const data = await res.json();
@@ -589,23 +555,13 @@
           document.cookie = `auth_token=${data.token}; path=/; max-age=${7*24*3600}`;
           showToast('注册成功！即将跳转...', 'success');
           setTimeout(() => { window.location.href = '/'; }, 1000);
-        } else {
-          showToast(data.error || '注册失败', 'error');
-        }
-      } catch(e) { 
-        showToast('网络错误', 'error'); 
-      } finally {
-        setBtnLoading('reg-btn', 'reg-spinner', false);
-      }
+        } else { showToast(data.error || '注册失败', 'error'); }
+      } catch(e) { showToast('网络错误', 'error'); }
+      finally { setBtnLoading('reg-btn', 'reg-spinner', false); }
     }
 
-    // Admin
-    function openAdminModal() {
-      document.getElementById('admin-modal').style.display = 'flex';
-    }
-    function closeAdminModal() {
-      document.getElementById('admin-modal').style.display = 'none';
-    }
+    function openAdminModal() { document.getElementById('admin-modal').style.display = 'flex'; }
+    function closeAdminModal() { document.getElementById('admin-modal').style.display = 'none'; }
 
     async function verifyMasterKey() {
       const key = document.getElementById('master-key-input').value;
@@ -618,14 +574,9 @@
           document.getElementById('admin-auth-section').style.display = 'none';
           document.getElementById('admin-panel-section').style.display = 'block';
           renderCodeList(data.codes);
-        } else {
-          showToast(data.error || '密钥错误', 'error');
-        }
-      } catch(e) { 
-        showToast('网络错误', 'error'); 
-      } finally {
-        setBtnLoading('verify-btn', 'verify-spinner', false);
-      }
+        } else { showToast(data.error || '密钥错误', 'error'); }
+      } catch(e) { showToast('网络错误', 'error'); }
+      finally { setBtnLoading('verify-btn', 'verify-spinner', false); }
     }
 
     function setCount(n) {
@@ -635,24 +586,17 @@
       });
     }
 
-    function triggerGenerate() {
-      generateCodes(selectedCount);
-    }
+    function triggerGenerate() { generateCodes(selectedCount); }
 
     async function generateCodes(count) {
       try {
         const res = await fetch(`${API_BASE}/api/admin/codes/generate`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ master_key: window._masterKey, count })
         });
         const data = await res.json();
-        if (data.ok) {
-          showToast(`成功生成 ${data.codes.length} 个激活码`, 'success');
-          refreshCodeList();
-        } else {
-          showToast(data.error || '生成失败', 'error');
-        }
+        if (data.ok) { showToast(`成功生成 ${data.codes.length} 个激活码`, 'success'); refreshCodeList(); }
+        else { showToast(data.error || '生成失败', 'error'); }
       } catch(e) { showToast('网络错误', 'error'); }
     }
 
@@ -660,9 +604,7 @@
       try {
         const res = await fetch(`${API_BASE}/api/admin/codes/list?master_key=${encodeURIComponent(window._masterKey)}`);
         const data = await res.json();
-        if (data.ok) {
-          renderCodeList(data.codes);
-        }
+        if (data.ok) renderCodeList(data.codes);
       } catch(e) { console.error('refresh error', e); }
     }
 
@@ -670,38 +612,21 @@
       const tbody = document.getElementById('codes-tbody');
       tbody.innerHTML = '';
       if (!codes || codes.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">暂无数据</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:rgba(255,255,255,0.4)">暂无数据</td></tr>';
         return;
       }
-      // sort by creation time or just display as is
       codes.forEach(c => {
         const tr = document.createElement('tr');
-        
-        const tdCode = document.createElement('td');
-        tdCode.innerText = c.code || c;
-        
-        const tdStatus = document.createElement('td');
-        const used = c.used || false;
-        tdStatus.innerHTML = used ? '🔴 已使用' : '🟢 未使用';
-        
-        const tdUser = document.createElement('td');
-        tdUser.innerText = c.user || '-';
-        
+        const tdCode = document.createElement('td'); tdCode.innerText = c.code || c;
+        const tdStatus = document.createElement('td'); tdStatus.innerHTML = (c.used || false) ? '已使用' : '未使用';
+        const tdUser = document.createElement('td'); tdUser.innerText = c.user || '-';
         const tdAct = document.createElement('td');
         const btn = document.createElement('button');
-        btn.className = 'copy-btn';
-        btn.innerText = '复制';
+        btn.className = 'copy-btn'; btn.innerText = '复制';
         const codeText = typeof c === 'string' ? c : (c.code || '');
-        btn.onclick = () => {
-          navigator.clipboard.writeText(codeText);
-          showToast('已复制到剪贴板', 'success');
-        };
+        btn.onclick = () => { navigator.clipboard.writeText(codeText); showToast('已复制到剪贴板', 'success'); };
         tdAct.appendChild(btn);
-
-        tr.appendChild(tdCode);
-        tr.appendChild(tdStatus);
-        tr.appendChild(tdUser);
-        tr.appendChild(tdAct);
+        tr.append(tdCode, tdStatus, tdUser, tdAct);
         tbody.appendChild(tr);
       });
     }
