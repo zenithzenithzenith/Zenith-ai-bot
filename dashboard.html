@@ -4804,13 +4804,16 @@
     // ── authFetch: 统一认证请求封装 ──
     async function authFetch(url, options = {}) {
       const defaultHeaders = { 'X-Agent-Token': getAgentToken() };
+      const authToken = localStorage.getItem('auth_token') || '';
+      if (authToken) defaultHeaders['Authorization'] = 'Bearer ' + authToken;
       if (!(options.body instanceof FormData)) {
         defaultHeaders['Content-Type'] = 'application/json';
       }
       options.headers = { ...defaultHeaders, ...(options.headers || {}) };
       const resp = await fetch(url, options);
       if (resp.status === 401) {
-        showToast('Token 无效或未设置，请在设置面板填写 Agent Token', 'error');
+        showToast('登录已过期，请重新登录', 'error');
+        logout();
         throw new Error('Unauthorized');
       }
       return resp;
@@ -5060,9 +5063,15 @@
       try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 3000);
-        const res = await fetch(`${API_BASE}/status`, { signal: controller.signal });
+        const headers = {};
+        const authToken = localStorage.getItem('auth_token') || '';
+        if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
+        const res = await fetch(`${API_BASE}/status`, { signal: controller.signal, headers });
         clearTimeout(timeoutId);
         if (res.ok) {
+          setServiceOnline(true);
+        } else if (res.status === 401) {
+          // 401 说明后端在线但需要鉴权，也算在线
           setServiceOnline(true);
         } else {
           setServiceOnline(false);
