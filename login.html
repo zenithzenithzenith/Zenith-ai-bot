@@ -29,7 +29,7 @@
     }
 
     /* ─────────────────────────────────────────
-       BACKGROUND IMAGE (背景图)
+       BACKGROUND IMAGE (背景图 + 动态效果)
     ───────────────────────────────────────── */
     body {
       position: relative;
@@ -37,15 +37,34 @@
       align-items: center;
       justify-content: center;
       background: #0e2756;
-      background-image: url('photo/登录界面背景图.png');
-      background-size: cover;
-      background-position: center;
-      background-repeat: no-repeat;
-      background-attachment: fixed;
+      overflow: hidden;
     }
 
-    .bg-layer {
-      display: none;
+    /* 背景图容器 */
+    .bg-viewport {
+      position: fixed;
+      inset: -40px;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      will-change: transform;
+    }
+    .bg-viewport img {
+      width: calc(100% + 80px);
+      height: calc(100% + 80px);
+      object-fit: cover;
+      object-position: center;
+      animation: bgBreathe 12s ease-in-out infinite;
+      will-change: transform, filter;
+      /* 锐化 + 饱和度增强 */
+      filter: contrast(1.10) saturate(1.10) brightness(1.0);
+    }
+
+    /* 呼吸脉动：仅极微缩放 + 锐化/饱和度保持 */
+    @keyframes bgBreathe {
+      0%   { transform: scale(1.0);    filter: contrast(1.10) saturate(1.10) brightness(1.0); }
+      50%  { transform: scale(1.015);  filter: contrast(1.14) saturate(1.14) brightness(1.01); }
+      100% { transform: scale(1.0);    filter: contrast(1.10) saturate(1.10) brightness(1.0); }
     }
 
     /* ─────────────────────────────────────────
@@ -54,72 +73,68 @@
     .card-stack {
       position: relative;
       z-index: 100;
-      width: 400px;
+      width: 460px;
       max-width: 92vw;
-      animation: cardEntrance 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    @keyframes cardEntrance {
-      from { opacity: 0; transform: translateY(24px) scale(0.96); }
-      to   { opacity: 1; transform: translateY(0) scale(1); }
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      /* 静态固定，无入场动画 */
     }
 
     .plate {
       position: absolute;
-      inset: 0;
-      border-radius: 44px;
+      inset: -20px;
       transform-origin: center center;
     }
+
     .plate-3 {
-      inset: -26px -20px;
-      background: rgba(220,236,255,0.28);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      border-radius: 48px;
-      transform: rotate(-4.5deg) translateY(8px);
-      box-shadow: 0 18px 48px rgba(5,18,55,0.40);
+      background: rgba(255, 255, 255, 0.6);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 56% 44% 52% 48% / 42% 58% 40% 60%;
+      transform: rotate(3deg) scale(1.08) translate(-18px, 16px);
+      box-shadow: 0 30px 60px rgba(0, 15, 40, 0.6);
       z-index: 98;
     }
+
     .plate-2 {
-      inset: -14px -10px;
-      background: rgba(240,248,255,0.46);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      border-radius: 46px;
-      transform: rotate(3deg) translateY(4px);
-      box-shadow: 0 14px 36px rgba(5,18,55,0.35);
+      background: rgba(180, 210, 255, 0.3);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 48% 52% 58% 42% / 54% 46% 44% 56%;
+      transform: rotate(-2deg) scale(1.04) translate(16px, 12px);
+      box-shadow: 0 28px 56px rgba(0, 15, 40, 0.5);
       z-index: 99;
+    }
+
+    /* 主卡片阴影包裹层：drop-shadow 能感知 clip-path 形状 */
+    .card-shadow {
+      position: relative;
+      width: 100%;
+      filter:
+        drop-shadow(0 0 0.5px rgba(255,255,255,0.12))
+        drop-shadow(0 30px 60px rgba(0, 15, 40, 0.6));
+      z-index: 100;
     }
 
     .card-main {
       position: relative;
-      background: linear-gradient(160deg,#1444b0 0%,#0e2e8a 55%,#091d6e 100%);
-      border-radius: 40px;
-      padding: 40px 36px 32px;
-      box-shadow:
-        0 24px 64px rgba(5,18,55,0.60),
-        inset 0 1px 0 rgba(255,255,255,0.18),
-        inset 0 -1px 0 rgba(0,0,0,0.12);
-      border: 1px solid rgba(255,255,255,0.13);
-      overflow: hidden;
+      width: 100%;
+      background: linear-gradient(
+        to top right,
+        rgb(10, 50, 119) 0%,
+        rgb(11, 49, 120) 15%,
+        rgb(14, 59, 127) 35%,
+        rgb(7, 75, 153) 65%,
+        rgb(12, 75, 154) 85%,
+        rgb(16, 74, 153) 100%
+      );
+      clip-path: url(#cardShape);
+      padding: 52px 44px;
       z-index: 100;
     }
-    .card-main::before {
-      content: '';
-      position: absolute;
-      top: -60px; right: -60px;
-      width: 220px; height: 220px;
-      background: radial-gradient(circle,rgba(80,140,255,0.22) 0%,transparent 70%);
-      pointer-events: none;
-    }
-    .card-main::after {
-      content: '';
-      position: absolute;
-      bottom: -40px; left: -40px;
-      width: 180px; height: 180px;
-      background: radial-gradient(circle,rgba(60,100,220,0.18) 0%,transparent 70%);
-      pointer-events: none;
-    }
+
+
 
     /* ─────────────────────────────────────────
        HEADER & LOGO
@@ -130,54 +145,57 @@
       position: relative; z-index: 1;
     }
     .brand-title {
-      font-size: 22px;
+      font-size: 26px;
       font-weight: 700;
       color: #fff;
       letter-spacing: 0.4px;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 10px;
     }
     .brand-star {
-      font-size: 16px;
-      color: #89b4ff;
+      font-size: 20px;
+      color: #4dd8ff;
       display: inline-flex;
     }
 
     /* ─────────────────────────────────────────
-       TAB SWITCHER
+       TAB SWITCHER (玻璃拟态 Tab)
     ───────────────────────────────────────── */
     .tab-bar {
-      display: flex;
-      background: rgba(0,0,0,0.22);
-      border-radius: 12px;
+      display: none;
+      background: rgba(0, 0, 0, 0.05);
+      border-radius: 14px;
       padding: 4px;
       margin-bottom: 24px;
       position: relative; z-index: 1;
-      border: 1px solid rgba(255,255,255,0.07);
+      border: 1px solid rgba(255, 255, 255, 0.04);
     }
     .tab-btn {
       flex: 1;
       padding: 9px 0;
       border: none;
       background: transparent;
-      border-radius: 9px;
+      border-radius: 10px;
       font-family: var(--font);
       font-size: 14px;
       font-weight: 500;
-      color: rgba(255,255,255,0.50);
+      color: rgba(255,255,255,0.40);
       cursor: pointer;
-      transition: all 250ms cubic-bezier(0.16,1,0.3,1);
+      transition: all 320ms cubic-bezier(0.16,1,0.3,1);
     }
     .tab-btn.active {
-      background: rgba(255,255,255,0.14);
+      background: rgba(255, 255, 255, 0.1);
       color: #fff;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.18);
+      border-radius: 10px 14px 10px 14px;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.12);
     }
 
     /* ─────────────────────────────────────────
-       FORM FIELDS & INPUTS
+       FORM FIELDS & INPUTS (玻璃拟态凹陷)
     ───────────────────────────────────────── */
     .form-body {
       position: relative; z-index: 1;
@@ -192,62 +210,73 @@
     .field-input {
       width: 100%;
       padding: 13px 16px;
-      background: rgba(255,255,255,0.09);
-      border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 12px;
+      background: rgba(0, 10, 30, 0.2);
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      border-radius: 8px;
       font-family: var(--font);
       font-size: 14px;
-      font-weight: 400;
+      font-weight: 500;
       color: #fff;
       outline: none;
-      transition: border-color 200ms ease, background 200ms ease, box-shadow 200ms ease;
+      box-shadow: inset 3px 3px 8px rgba(0, 0, 0, 0.3), inset -1px -1px 2px rgba(255, 255, 255, 0.05);
+      transition: background 280ms ease, border-color 280ms ease, box-shadow 280ms ease;
       -webkit-appearance: none;
     }
-    .field-input::placeholder { color: rgba(255,255,255,0.38); }
+    .field-input::placeholder { color: rgba(255, 255, 255, 0.25); }
     .field-input:focus {
-      background: rgba(255,255,255,0.14);
-      border-color: rgba(255,255,255,0.32);
-      box-shadow: 0 0 0 4px rgba(100,160,255,0.12);
+      background: rgba(0, 10, 30, 0.3);
+      border-color: rgba(100, 160, 255, 0.35);
+      box-shadow: inset 3px 3px 8px rgba(0, 0, 0, 0.35), inset -1px -1px 2px rgba(255, 255, 255, 0.05), 0 0 12px rgba(27, 111, 255, 0.15);
+    }
+
+    /* 拦截 Chrome/Edge 自动填充导致的白底 */
+    .field-input:-webkit-autofill,
+    .field-input:-webkit-autofill:hover, 
+    .field-input:-webkit-autofill:focus, 
+    .field-input:-webkit-autofill:active {
+      transition: background-color 5000s ease-in-out 0s;
+      -webkit-text-fill-color: #fff !important;
+      caret-color: white;
     }
     .pwd-toggle {
       position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
-      background: none; border: none; color: rgba(255,255,255,0.40);
-      cursor: pointer; font-size: 15px; padding: 4px;
+      background: none; border: none; color: rgba(255,255,255,0.22);
+      cursor: pointer; font-size: 14px; padding: 4px;
       display: flex; align-items: center; justify-content: center; z-index: 2;
-      transition: color 0.2s;
+      transition: color 0.3s ease, opacity 0.3s ease;
     }
-    .pwd-toggle:hover { color: rgba(255,255,255,0.85); }
+    .pwd-toggle:hover { color: rgba(255,255,255,0.65); }
 
     /* ─────────────────────────────────────────
-       SUBMIT BUTTON & SPINNER
+       SUBMIT BUTTON (流体渐变有机胶囊)
     ───────────────────────────────────────── */
     .btn-submit {
       width: 100%;
       padding: 14px;
       margin-top: 4px;
       border: none;
-      border-radius: 12px;
+      border-radius: 999px;
       font-family: var(--font);
       font-size: 15px;
       font-weight: 600;
       color: #fff;
       cursor: pointer;
-      background: linear-gradient(90deg,#2563ff 0%,#1a4fe8 100%);
-      box-shadow: 0 4px 18px rgba(30,80,230,0.38), inset 0 1px 0 rgba(255,255,255,0.22);
-      transition: transform 150ms cubic-bezier(0.16,1,0.3,1),
-                 box-shadow 200ms ease,
-                 filter 150ms ease;
+      background: linear-gradient(90deg, #1B6FFF 0%, #0A3ECC 100%);
+      box-shadow: 0 8px 24px rgba(27, 111, 255, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+      transition: transform 320ms cubic-bezier(0.16,1,0.3,1),
+                 box-shadow 320ms ease,
+                 filter 200ms ease;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
     }
     .btn-submit:hover {
-      filter: brightness(1.08);
-      box-shadow: 0 6px 24px rgba(30,80,230,0.50), inset 0 1px 0 rgba(255,255,255,0.26);
-      transform: translateY(-1px);
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 12px 32px rgba(10, 62, 204, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      filter: brightness(1.06);
     }
-    .btn-submit:active { transform: translateY(1px); filter: brightness(0.96); }
+    .btn-submit:active { transform: translateY(1px) scale(0.98); filter: brightness(0.96); }
     .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 
     .spinner {
@@ -345,8 +374,8 @@
     .toast.success { border-left-color: #10b981; background: rgba(10,65,45,0.92); }
 
     @media (max-width: 480px) {
-      .card-main { padding: 32px 24px 28px; }
-      .card-stack { width: 340px; }
+      .card-main { padding: 36px 28px 30px; }
+      .card-stack { width: 360px; }
     }
   </style>
 </head>
@@ -355,10 +384,86 @@
   <!-- Toast 通知容器 -->
   <div class="toast-container" id="toast-container"></div>
 
+  <!-- ═══════════════════════════════════════════════════════════════════
+       SVG 裁切路径：16 点位流体卡片形状
+       坐标系：objectBoundingBox (0~1，相对于 .card-main 自身)
+       X 轴  0 = 左边   1 = 右边
+       Y 轴  0 = 顶部   1 = 底部
+
+       16 个控制点布局（顺时针编号）：
+       ┌── ① 顶边中点 ──────────────────────┐
+       │                                       │
+    ⑬ 左边中点                          ⑤ 右边中点
+       │                                       │
+       └── ⑨ 底边中点 ──────────────────────┘
+
+       每角 3 点：进入点 → 顶点(角极) → 离开点
+       右上角: ②顶边进入 → ③角极 → ④右边离开
+       右下角: ⑥右边进入 → ⑦角极 → ⑧底边离开
+       左下角: ⑩底边进入 → ⑪角极 → ⑫左边离开
+       左上角: ⑭左边进入 → ⑮角极 → ⑯顶边离开
+
+       微调指南：
+       · 角的"进入/离开"离角越远 → 弧度越大、越圆润
+       · 角的"进入/离开"离角越近 → 弧度越小、越尖锐
+       · 把某边中点往内推 → 边内凹；往外推 → 边外鼓
+       · 把角极往内推 → 角变平；往外推 → 角更突出
+  ═══════════════════════════════════════════════════════════════════ -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <clipPath id="cardShape" clipPathUnits="objectBoundingBox">
+
+        <!--
+          ① 顶边中点    0.500, 0.005
+
+          ② 右上角-进入  0.680, 0.005   ← 顶边上距右侧 32%
+          ③ 右上角-顶点  0.995, 0.005   ← 右上角极点
+          ④ 右上角-离开  0.995, 0.180   ← 右边上距顶部 18%
+
+          ⑤ 右边中点    0.995, 0.500
+
+          ⑥ 右下角-进入  0.995, 0.800   ← 右边上距底部 20%
+          ⑦ 右下角-顶点  0.995, 0.995   ← 右下角极点
+          ⑧ 右下角-离开  0.720, 0.995   ← 底边上距右侧 28%
+
+          ⑨ 底边中点    0.500, 0.995
+
+          ⑩ 左下角-进入  0.280, 0.995   ← 底边上距左侧 28%
+          ⑪ 左下角-顶点  0.005, 0.995   ← 左下角极点
+          ⑫ 左下角-离开  0.005, 0.780   ← 左边上距底部 22%
+
+          ⑬ 左边中点    0.005, 0.500
+
+          ⑭ 左上角-进入  0.005, 0.200   ← 左边上距顶部 20%
+          ⑮ 左上角-顶点  0.005, 0.005   ← 左上角极点
+          ⑯ 左上角-离开  0.300, 0.005   ← 顶边上距左侧 30%
+        -->
+        <path d="
+          M  0.500,0.005
+          L  0.98,0.001
+          Q  0.999,0.001  0.999,0.080
+          L  0.98,0.500
+          L  0.95,0.800
+          Q  0.995,0.995  0.720,0.995
+          L  0.500,0.995
+          L  0.280,0.995
+          Q  0.005,0.995  0.005,0.780
+          L  0.005,0.500
+          L  0.005,0.200
+          Q  0.005,0.005  0.300,0.005
+          Z
+        "/>
+
+      </clipPath>
+    </defs>
+  </svg>
+
   <!-- ══════════════════════════════════════════════════
-       BACKGROUND IMAGE (背景图)
+       BACKGROUND IMAGE (背景图 + 鼠标交互效果)
   ════════════════════════════════════════════════════ -->
-  <div class="bg-layer"></div>
+  <div class="bg-viewport" id="bgViewport">
+    <img src="photo/登录界面背景图.png" alt="" draggable="false" id="bgImage">
+  </div>
 
   <!-- ══════════════════════════════════════════════════
        LOGIN CARD  (3层堆叠纸板卡片)
@@ -370,7 +475,8 @@
     <!-- 背衬板 2（中间，旋转 +3°） -->
     <div class="plate plate-2"></div>
 
-    <!-- 主卡片 -->
+    <!-- 主卡片阴影包裹层（drop-shadow 跟随 clip-path 形状） -->
+    <div class="card-shadow">
     <div class="card-main">
 
       <!-- 品牌标题 -->
@@ -390,8 +496,8 @@
       <!-- 表单区 -->
       <div class="form-body">
 
-        <!-- 登录表单 -->
-        <form class="form-panel" id="form-login" onsubmit="event.preventDefault(); doLogin();">
+        <!-- 登录表单（隐藏） -->
+        <form class="form-panel" id="form-login" style="display: none !important;" onsubmit="event.preventDefault(); doLogin();">
           <div class="input-wrapper">
             <input class="field-input" type="text" id="login-username" placeholder="用户名" autocomplete="username" required>
           </div>
@@ -406,7 +512,7 @@
         </form>
 
         <!-- 注册表单 (含激活码) -->
-        <form class="form-panel hidden" id="form-register" onsubmit="event.preventDefault(); doRegister();">
+        <form class="form-panel" id="form-register" onsubmit="event.preventDefault(); doRegister();">
           <div class="input-wrapper">
             <input class="field-input" type="text" id="reg-code" placeholder="激活码" autocomplete="off" required>
           </div>
@@ -431,6 +537,7 @@
         <div class="admin-link" id="admin-entry" onclick="openAdminModal()">&#9881; 管理端</div>
       </div>
     </div>
+    </div><!-- /.card-shadow -->
 
   </div>
 
@@ -476,6 +583,34 @@
     const API_BASE = (window.location.protocol === 'file:' || !window.location.port)
       ? 'http://127.0.0.1:8000' : window.location.origin;
     let selectedCount = 1;
+
+    // ═══════════════════════════════════════════
+    // 背景图鼠标交互效果
+    // ═══════════════════════════════════════════
+    (function() {
+      const bgViewport = document.getElementById('bgViewport');
+      let mouseX = 0.5, mouseY = 0.5;
+      let curX = 0.5, curY = 0.5;
+
+      document.addEventListener('mousemove', function(e) {
+        mouseX = e.clientX / window.innerWidth;
+        mouseY = e.clientY / window.innerHeight;
+      });
+
+      function animate() {
+        curX += (mouseX - curX) * 0.02;
+        curY += (mouseY - curY) * 0.02;
+
+        // 视差偏移：最大 ±8px
+        var offsetX = (0.5 - curX) * 16;
+        var offsetY = (0.5 - curY) * 16;
+        bgViewport.style.transform =
+          'translate(' + offsetX.toFixed(2) + 'px, ' + offsetY.toFixed(2) + 'px)';
+
+        requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
+    })();
 
     // URL 检测显示管理端
     const urlParams = new URLSearchParams(window.location.search);
