@@ -73,7 +73,7 @@
     .card-stack {
       position: relative;
       z-index: 100;
-      width: 460px;
+      width: 690px;
       max-width: 92vw;
       display: flex;
       align-items: center;
@@ -83,7 +83,10 @@
 
     .plate {
       position: absolute;
-      inset: -20px;
+      width: 500px;
+      height: 500px;
+      top: 50%;
+      left: 50%;
       transform-origin: center center;
     }
 
@@ -91,9 +94,9 @@
       background: rgba(255, 255, 255, 0.6);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
-      border-radius: 56% 44% 52% 48% / 42% 58% 40% 60%;
-      transform: rotate(3deg) scale(1.08) translate(-18px, 16px);
-      box-shadow: 0 30px 60px rgba(0, 15, 40, 0.6);
+      clip-path: url(#cardShape);
+      filter: drop-shadow(0 30px 60px rgba(0, 15, 40, 0.6));
+      transform: translate(-50%, -50%) rotate(3deg) scale(1.08) translate(-18px, 16px);
       z-index: 98;
     }
 
@@ -101,9 +104,9 @@
       background: rgba(180, 210, 255, 0.3);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      border-radius: 48% 52% 58% 42% / 54% 46% 44% 56%;
-      transform: rotate(-2deg) scale(1.04) translate(16px, 12px);
-      box-shadow: 0 28px 56px rgba(0, 15, 40, 0.5);
+      clip-path: url(#cardShape);
+      filter: drop-shadow(0 28px 56px rgba(0, 15, 40, 0.5));
+      transform: translate(-50%, -50%) rotate(-2deg) scale(1.04) translate(16px, 12px);
       z-index: 99;
     }
 
@@ -120,17 +123,18 @@
     .card-main {
       position: relative;
       width: 100%;
-      background: linear-gradient(
-        to top right,
-        rgb(10, 50, 119) 0%,
-        rgb(11, 49, 120) 15%,
-        rgb(14, 59, 127) 35%,
-        rgb(7, 75, 153) 65%,
-        rgb(12, 75, 154) 85%,
-        rgb(16, 74, 153) 100%
-      );
+      background:
+        /* 底边区域最深：rgb(10,50,119) ~ rgb(11,49,120) */
+        radial-gradient(ellipse 90% 70% at 30% 85%, rgb(10, 50, 119) 0%, transparent 60%),
+        radial-gradient(ellipse 80% 60% at 70% 80%, rgb(11, 49, 120) 0%, transparent 55%),
+        /* 左/右侧边中等深：rgb(14,59,127) */
+        radial-gradient(ellipse 70% 80% at 8% 50%, rgb(14, 59, 127) 0%, transparent 50%),
+        radial-gradient(ellipse 70% 80% at 92% 45%, rgb(14, 59, 127) 0%, transparent 50%),
+        /* 中心区域最浅：rgb(10,76,153)，覆盖约10%面积（平坦区） */
+        radial-gradient(ellipse 90% 90% at 50% 42%, rgb(10, 76, 153) 0%, rgb(10, 76, 153) 35%, transparent 75%),
+        linear-gradient(to top right, rgb(12, 75, 154) 0%, rgb(7, 75, 153) 100%);
       clip-path: url(#cardShape);
-      padding: 52px 44px;
+      padding: 160px;
       z-index: 100;
     }
 
@@ -210,23 +214,25 @@
     .field-input {
       width: 100%;
       padding: 13px 16px;
-      background: rgba(0, 10, 30, 0.2);
-      border: 1px solid rgba(0, 0, 0, 0.15);
-      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
       font-family: var(--font);
       font-size: 14px;
       font-weight: 500;
       color: #fff;
       outline: none;
-      box-shadow: inset 3px 3px 8px rgba(0, 0, 0, 0.3), inset -1px -1px 2px rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.08), 0 1px 4px rgba(0,0,0,0.08);
       transition: background 280ms ease, border-color 280ms ease, box-shadow 280ms ease;
       -webkit-appearance: none;
     }
-    .field-input::placeholder { color: rgba(255, 255, 255, 0.25); }
+    .field-input::placeholder { color: rgba(255, 255, 255, 0.35); }
     .field-input:focus {
-      background: rgba(0, 10, 30, 0.3);
-      border-color: rgba(100, 160, 255, 0.35);
-      box-shadow: inset 3px 3px 8px rgba(0, 0, 0, 0.35), inset -1px -1px 2px rgba(255, 255, 255, 0.05), 0 0 12px rgba(27, 111, 255, 0.15);
+      background: rgba(255, 255, 255, 0.24);
+      border-color: rgba(255, 255, 255, 0.30);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.12), 0 0 12px rgba(100, 180, 255, 0.15);
     }
 
     /* 拦截 Chrome/Edge 自动填充导致的白底 */
@@ -255,14 +261,16 @@
       padding: 14px;
       margin-top: 4px;
       border: none;
-      border-radius: 999px;
+      border-radius: 14px;
       font-family: var(--font);
       font-size: 15px;
       font-weight: 600;
       color: #fff;
       cursor: pointer;
-      background: linear-gradient(90deg, #1B6FFF 0%, #0A3ECC 100%);
-      box-shadow: 0 8px 24px rgba(27, 111, 255, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+      background: linear-gradient(135deg, rgba(20,80,170,0.75) 0%, rgba(10,60,150,0.80) 50%, rgba(15,70,160,0.75) 100%);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.10), 0 2px 8px rgba(0,0,0,0.12);
       transition: transform 320ms cubic-bezier(0.16,1,0.3,1),
                  box-shadow 320ms ease,
                  filter 200ms ease;
@@ -273,8 +281,9 @@
     }
     .btn-submit:hover {
       transform: translateY(-2px) scale(1.02);
-      box-shadow: 0 12px 32px rgba(10, 62, 204, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.25);
-      filter: brightness(1.06);
+      background: linear-gradient(135deg, rgba(30,100,200,0.80) 0%, rgba(15,70,170,0.85) 50%, rgba(25,90,190,0.80) 100%);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.15), 0 4px 16px rgba(0,0,0,0.18);
+      filter: brightness(1.10);
     }
     .btn-submit:active { transform: translateY(1px) scale(0.98); filter: brightness(0.96); }
     .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
@@ -374,8 +383,8 @@
     .toast.success { border-left-color: #10b981; background: rgba(10,65,45,0.92); }
 
     @media (max-width: 480px) {
-      .card-main { padding: 36px 28px 30px; }
-      .card-stack { width: 360px; }
+      .card-main { padding: 80px 64px; }
+      .card-stack { width: 480px; }
     }
   </style>
 </head>
@@ -385,75 +394,48 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- ═══════════════════════════════════════════════════════════════════
-       SVG 裁切路径：16 点位流体卡片形状
+       SVG 裁切路径：32 点 Catmull-Rom 流体卡片形状
        坐标系：objectBoundingBox (0~1，相对于 .card-main 自身)
-       X 轴  0 = 左边   1 = 右边
-       Y 轴  0 = 顶部   1 = 底部
-
-       16 个控制点布局（顺时针编号）：
-       ┌── ① 顶边中点 ──────────────────────┐
-       │                                       │
-    ⑬ 左边中点                          ⑤ 右边中点
-       │                                       │
-       └── ⑨ 底边中点 ──────────────────────┘
-
-       每角 3 点：进入点 → 顶点(角极) → 离开点
-       右上角: ②顶边进入 → ③角极 → ④右边离开
-       右下角: ⑥右边进入 → ⑦角极 → ⑧底边离开
-       左下角: ⑩底边进入 → ⑪角极 → ⑫左边离开
-       左上角: ⑭左边进入 → ⑮角极 → ⑯顶边离开
-
-       微调指南：
-       · 角的"进入/离开"离角越远 → 弧度越大、越圆润
-       · 角的"进入/离开"离角越近 → 弧度越小、越尖锐
-       · 把某边中点往内推 → 边内凹；往外推 → 边外鼓
-       · 把角极往内推 → 角变平；往外推 → 角更突出
   ═══════════════════════════════════════════════════════════════════ -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <clipPath id="cardShape" clipPathUnits="objectBoundingBox">
-
-        <!--
-          ① 顶边中点    0.500, 0.005
-
-          ② 右上角-进入  0.680, 0.005   ← 顶边上距右侧 32%
-          ③ 右上角-顶点  0.995, 0.005   ← 右上角极点
-          ④ 右上角-离开  0.995, 0.180   ← 右边上距顶部 18%
-
-          ⑤ 右边中点    0.995, 0.500
-
-          ⑥ 右下角-进入  0.995, 0.800   ← 右边上距底部 20%
-          ⑦ 右下角-顶点  0.995, 0.995   ← 右下角极点
-          ⑧ 右下角-离开  0.720, 0.995   ← 底边上距右侧 28%
-
-          ⑨ 底边中点    0.500, 0.995
-
-          ⑩ 左下角-进入  0.280, 0.995   ← 底边上距左侧 28%
-          ⑪ 左下角-顶点  0.005, 0.995   ← 左下角极点
-          ⑫ 左下角-离开  0.005, 0.780   ← 左边上距底部 22%
-
-          ⑬ 左边中点    0.005, 0.500
-
-          ⑭ 左上角-进入  0.005, 0.200   ← 左边上距顶部 20%
-          ⑮ 左上角-顶点  0.005, 0.005   ← 左上角极点
-          ⑯ 左上角-离开  0.300, 0.005   ← 顶边上距左侧 30%
-        -->
         <path d="
-          M  0.500,0.005
-          L  0.98,0.001
-          Q  0.999,0.001  0.999,0.080
-          L  0.98,0.500
-          L  0.95,0.800
-          Q  0.995,0.995  0.720,0.995
-          L  0.500,0.995
-          L  0.280,0.995
-          Q  0.005,0.995  0.005,0.780
-          L  0.005,0.500
-          L  0.005,0.200
-          Q  0.005,0.005  0.300,0.005
+          M 0.284541,0.190900
+          C 0.320290,0.175471 0.361836,0.173117 0.404831,0.162657
+          C 0.447826,0.152197 0.502657,0.140952 0.542512,0.128138
+          C 0.582367,0.115324 0.610145,0.097019 0.643961,0.085774
+          C 0.677778,0.074529 0.712319,0.064854 0.745411,0.060669
+          C 0.778502,0.056485 0.815700,0.054132 0.842512,0.060669
+          C 0.869324,0.067207 0.888406,0.082897 0.906280,0.099895
+          C 0.924155,0.116893 0.938889,0.140952 0.949758,0.162657
+          C 0.960628,0.184362 0.967633,0.204759 0.971498,0.230125
+          C 0.975362,0.255492 0.973913,0.287657 0.972947,0.314854
+          C 0.971981,0.342050 0.967150,0.370293 0.965700,0.393305
+          C 0.964251,0.416318 0.962802,0.430439 0.964251,0.452929
+          C 0.965700,0.475418 0.972705,0.505753 0.974396,0.528243
+          C 0.976087,0.550732 0.976570,0.569561 0.974396,0.587866
+          C 0.972222,0.606171 0.968357,0.622385 0.961353,0.638075
+          C 0.954348,0.653766 0.942271,0.669979 0.932367,0.682008
+          C 0.922464,0.694038 0.911836,0.701360 0.901932,0.710251
+          C 0.892029,0.719142 0.885507,0.728033 0.872947,0.735356
+          C 0.860386,0.742678 0.843961,0.748431 0.826570,0.754184
+          C 0.809179,0.759937 0.787681,0.765690 0.768599,0.769874
+          C 0.749517,0.774059 0.735990,0.775105 0.712077,0.779289
+          C 0.688164,0.783473 0.652657,0.789226 0.625121,0.794979
+          C 0.597585,0.800732 0.574638,0.805701 0.546860,0.813807
+          C 0.519082,0.821914 0.488406,0.836820 0.458454,0.843619
+          C 0.428502,0.850418 0.396618,0.855387 0.367150,0.854602
+          C 0.337681,0.853818 0.307729,0.851987 0.281642,0.838912
+          C 0.255556,0.825837 0.229469,0.805439 0.210628,0.776151
+          C 0.191787,0.746862 0.176570,0.697699 0.168599,0.663180
+          C 0.160628,0.628661 0.164010,0.599111 0.162802,0.569038
+          C 0.161594,0.538964 0.162560,0.518044 0.161353,0.482741
+          C 0.160145,0.447437 0.150725,0.395136 0.155556,0.357218
+          C 0.160386,0.319299 0.168841,0.282950 0.190338,0.255230
+          C 0.211836,0.227510 0.248792,0.206328 0.284541,0.190900
           Z
         "/>
-
       </clipPath>
     </defs>
   </svg>
@@ -766,5 +748,4 @@
       });
     }
   </script>
-</body>
 </html>
