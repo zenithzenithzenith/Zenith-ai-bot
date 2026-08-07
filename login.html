@@ -29,7 +29,7 @@
     }
 
     /* ─────────────────────────────────────────
-       BACKGROUND IMAGE (背景图 + 动态效果)
+       BACKGROUND IMAGE
     ───────────────────────────────────────── */
     body {
       position: relative;
@@ -40,7 +40,6 @@
       overflow: hidden;
     }
 
-    /* 背景图容器 */
     .bg-viewport {
       position: fixed;
       inset: -40px;
@@ -56,11 +55,9 @@
       object-position: center;
       animation: bgBreathe 12s ease-in-out infinite;
       will-change: transform, filter;
-      /* 锐化 + 饱和度增强 */
       filter: contrast(1.10) saturate(1.10) brightness(1.0);
     }
 
-    /* 呼吸脉动：仅极微缩放 + 锐化/饱和度保持 */
     @keyframes bgBreathe {
       0%   { transform: scale(1.0);    filter: contrast(1.10) saturate(1.10) brightness(1.0); }
       50%  { transform: scale(1.015);  filter: contrast(1.14) saturate(1.14) brightness(1.01); }
@@ -68,7 +65,7 @@
     }
 
     /* ─────────────────────────────────────────
-       STACKED PLATE CONTAINERS  (层叠纸板卡片)
+       STACKED PLATE CONTAINERS
     ───────────────────────────────────────── */
     .card-stack {
       position: relative;
@@ -78,7 +75,6 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      /* 静态固定，无入场动画 */
     }
 
     .plate {
@@ -110,7 +106,7 @@
       z-index: 99;
     }
 
-    /* 主卡片阴影包裹层：drop-shadow 能感知 clip-path 形状 */
+    /* 主卡片阴影包裹层 */
     .card-shadow {
       position: relative;
       width: 100%;
@@ -124,13 +120,11 @@
       position: relative;
       width: 100%;
       background:
-        /* 底边区域最深：rgb(10,50,119) ~ rgb(11,49,120) */
-        radial-gradient(ellipse 90% 70% at 30% 85%, rgb(10, 50, 119) 0%, transparent 60%),
-        radial-gradient(ellipse 80% 60% at 70% 80%, rgb(11, 49, 120) 0%, transparent 55%),
-        /* 左/右侧边中等深：rgb(14,59,127) */
-        radial-gradient(ellipse 70% 80% at 8% 50%, rgb(14, 59, 127) 0%, transparent 50%),
-        radial-gradient(ellipse 70% 80% at 92% 45%, rgb(14, 59, 127) 0%, transparent 50%),
-        /* 中心区域最浅：rgb(10,76,153)，覆盖约10%面积（平坦区） */
+        radial-gradient(ellipse 90% 70% at 30% 88%, rgb(13, 50, 118) 0%, transparent 55%),
+        radial-gradient(ellipse 80% 60% at 72% 82%, rgb(10, 49, 118) 0%, transparent 50%),
+        radial-gradient(ellipse 85% 50% at 55% 8%, rgb(13, 50, 118) 0%, transparent 45%),
+        radial-gradient(ellipse 55% 80% at 6% 50%, rgb(14, 59, 127) 0%, transparent 40%),
+        radial-gradient(ellipse 55% 80% at 94% 48%, rgb(14, 59, 127) 0%, transparent 40%),
         radial-gradient(ellipse 90% 90% at 50% 42%, rgb(10, 76, 153) 0%, rgb(10, 76, 153) 35%, transparent 75%),
         linear-gradient(to top right, rgb(12, 75, 154) 0%, rgb(7, 75, 153) 100%);
       clip-path: url(#cardShape);
@@ -138,10 +132,18 @@
       z-index: 100;
     }
 
-
+    /* ─────────────────────────────────────────
+       蓝卡轮廓模式：
+       点击后蓝卡及背衬板完全隐藏，只显示白卡
+    ───────────────────────────────────────── */
+    .card-stack.outline-mode .card-shadow,
+    .card-stack.outline-mode .plate-3,
+    .card-stack.outline-mode .plate-2 {
+      display: none !important;
+    }
 
     /* ─────────────────────────────────────────
-       HEADER & LOGO
+       蓝卡 HEADER & LOGO
     ───────────────────────────────────────── */
     .card-header {
       text-align: center;
@@ -164,9 +166,6 @@
       display: inline-flex;
     }
 
-    /* ─────────────────────────────────────────
-       TAB SWITCHER (玻璃拟态 Tab)
-    ───────────────────────────────────────── */
     .tab-bar {
       display: none;
       background: rgba(0, 0, 0, 0.05);
@@ -199,7 +198,7 @@
     }
 
     /* ─────────────────────────────────────────
-       FORM FIELDS & INPUTS (玻璃拟态凹陷)
+       蓝卡表单 (白色玻璃)
     ───────────────────────────────────────── */
     .form-body {
       position: relative; z-index: 1;
@@ -234,11 +233,9 @@
       border-color: rgba(255, 255, 255, 0.30);
       box-shadow: inset 0 1px 2px rgba(255,255,255,0.12), 0 0 12px rgba(100, 180, 255, 0.15);
     }
-
-    /* 拦截 Chrome/Edge 自动填充导致的白底 */
     .field-input:-webkit-autofill,
-    .field-input:-webkit-autofill:hover, 
-    .field-input:-webkit-autofill:focus, 
+    .field-input:-webkit-autofill:hover,
+    .field-input:-webkit-autofill:focus,
     .field-input:-webkit-autofill:active {
       transition: background-color 5000s ease-in-out 0s;
       -webkit-text-fill-color: #fff !important;
@@ -253,9 +250,6 @@
     }
     .pwd-toggle:hover { color: rgba(255,255,255,0.65); }
 
-    /* ─────────────────────────────────────────
-       SUBMIT BUTTON (流体渐变有机胶囊)
-    ───────────────────────────────────────── */
     .btn-submit {
       width: 100%;
       padding: 14px;
@@ -272,12 +266,8 @@
       -webkit-backdrop-filter: blur(6px);
       box-shadow: inset 0 1px 2px rgba(255,255,255,0.10), 0 2px 8px rgba(0,0,0,0.12);
       transition: transform 320ms cubic-bezier(0.16,1,0.3,1),
-                 box-shadow 320ms ease,
-                 filter 200ms ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
+                 box-shadow 320ms ease, filter 200ms ease;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
     }
     .btn-submit:hover {
       transform: translateY(-2px) scale(1.02);
@@ -296,9 +286,6 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* ─────────────────────────────────────────
-       FOOTER & ADMIN ENTRY
-    ───────────────────────────────────────── */
     .card-footer {
       text-align: center;
       margin-top: 22px;
@@ -316,6 +303,181 @@
       transition: color 0.2s;
     }
     .admin-link:hover { color: rgba(255,255,255,0.80); }
+
+    /* ─────────────────────────────────────────
+       白色矩形卡 (1.5x 蓝卡)
+    ───────────────────────────────────────── */
+    .white-rect-wrap {
+      position: absolute;
+      width: 1035px;    /* 690 × 1.5 */
+      height: 840px;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 95;
+      filter: drop-shadow(0 30px 60px rgba(0, 15, 40, 0.35));
+    }
+    .white-rect {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(ellipse 80% 70% at 30% 20%, #ffffff 0%, transparent 55%),
+        radial-gradient(ellipse 70% 60% at 70% 80%, #f0f8ff 0%, transparent 50%),
+        linear-gradient(160deg, #ffffff 0%, #e6f0ff 50%, #f5faff 100%);
+      clip-path: url(#whiteRectShape);
+      padding: 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* 白卡品牌标题 */
+    .wc-header {
+      text-align: center;
+      margin-bottom: 24px;
+      position: relative; z-index: 1;
+    }
+    .wc-brand-title {
+      font-size: 26px;
+      font-weight: 700;
+      color: #1a3a7a;
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .wc-brand-star {
+      font-size: 20px;
+      color: #2b6cb0;
+      display: inline-flex;
+    }
+
+    /* 白卡表单（颜色反转） */
+    .wc-form-body {
+      position: relative; z-index: 1;
+      width: 100%;
+      max-width: 372px;
+    }
+    .wc-form-panel { display: flex; flex-direction: column; gap: 12px; }
+
+    .wc-field-input {
+      width: 100%;
+      padding: 13px 16px;
+      background: rgba(20, 60, 140, 0.12);
+      border: 1px solid rgba(20, 60, 140, 0.10);
+      border-radius: 14px;
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 500;
+      color: #1a3a7a;
+      outline: none;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: inset 0 1px 2px rgba(20, 60, 140, 0.06), 0 1px 4px rgba(0,0,0,0.04);
+      transition: background 280ms ease, border-color 280ms ease, box-shadow 280ms ease;
+      -webkit-appearance: none;
+    }
+    .wc-field-input::placeholder { color: rgba(20, 60, 140, 0.35); }
+    .wc-field-input:focus {
+      background: rgba(20, 60, 140, 0.18);
+      border-color: rgba(20, 60, 140, 0.25);
+      box-shadow: inset 0 1px 2px rgba(20, 60, 140, 0.10), 0 0 12px rgba(20, 80, 180, 0.10);
+    }
+    .wc-field-input:-webkit-autofill,
+    .wc-field-input:-webkit-autofill:hover,
+    .wc-field-input:-webkit-autofill:focus,
+    .wc-field-input:-webkit-autofill:active {
+      transition: background-color 5000s ease-in-out 0s;
+      -webkit-text-fill-color: #1a3a7a !important;
+      caret-color: #1a3a7a;
+    }
+    .wc-pwd-toggle {
+      position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: rgba(20, 60, 140, 0.25);
+      cursor: pointer; font-size: 14px; padding: 4px;
+      display: flex; align-items: center; justify-content: center; z-index: 2;
+      transition: color 0.3s ease;
+    }
+    .wc-pwd-toggle:hover { color: rgba(20, 60, 140, 0.60); }
+
+    .wc-btn-submit {
+      width: 100%;
+      padding: 14px;
+      margin-top: 4px;
+      border: none;
+      border-radius: 14px;
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 600;
+      color: #1a3a7a;
+      cursor: pointer;
+      background: linear-gradient(135deg, rgba(255,255,255,0.88) 0%, rgba(240,245,255,0.92) 50%, rgba(255,255,255,0.88) 100%);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.80), 0 2px 8px rgba(0,0,0,0.08);
+      transition: transform 320ms cubic-bezier(0.16,1,0.3,1),
+                 box-shadow 320ms ease, filter 200ms ease;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .wc-btn-submit:hover {
+      transform: translateY(-2px) scale(1.02);
+      filter: brightness(1.02);
+    }
+    .wc-btn-submit:active { transform: translateY(1px) scale(0.98); }
+    .wc-btn-submit:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .wc-spinner {
+      display: none; width: 16px; height: 16px;
+      border: 2px solid rgba(26,58,122,0.30);
+      border-radius: 50%; border-top-color: #1a3a7a;
+      animation: spin 1s linear infinite;
+    }
+
+    .wc-footer {
+      text-align: center;
+      margin-top: 22px;
+      font-size: 12px;
+      color: rgba(26, 58, 122, 0.30);
+      letter-spacing: 0.5px;
+      position: relative; z-index: 1;
+    }
+
+    /* ─────────────────────────────────────────
+       白卡形状编辑器（叠加在白卡上）
+    ───────────────────────────────────────── */
+    /* 编辑器激活时：蓝卡穿透鼠标事件 */
+    .card-stack.editor-active .card-shadow,
+    .card-stack.editor-active .card-main { pointer-events: none; }
+
+    /* ─────────────────────────────────────────
+       开发工具栏
+    ───────────────────────────────────────── */
+    .dev-toolbar {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      z-index: 500;
+      display: flex;
+      gap: 8px;
+    }
+    .dev-btn {
+      padding: 8px 16px;
+      background: rgba(13,50,118,0.85);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      cursor: pointer;
+      font-family: var(--font);
+      font-size: 13px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: background 0.2s, transform 0.2s;
+    }
+    .dev-btn:hover { background: rgba(13,50,118,0.95); transform: translateY(-1px); }
+    .dev-btn.active { background: rgba(200,60,60,0.85); }
 
     /* ─────────────────────────────────────────
        ADMIN MODAL
@@ -336,20 +498,12 @@
     }
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
     .modal-header h3 { margin: 0; font-size: 18px; font-weight: 600; }
-    .close-btn {
-      background: none; border: none; color: rgba(255,255,255,0.45);
-      font-size: 22px; cursor: pointer; transition: color 0.2s;
-    }
+    .close-btn { background: none; border: none; color: rgba(255,255,255,0.45); font-size: 22px; cursor: pointer; transition: color 0.2s; }
     .close-btn:hover { color: white; }
     .admin-panel { display: none; }
     .gen-section { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
     .gen-section span { font-size: 14px; color: rgba(255,255,255,0.65); }
-    .count-btn {
-      padding: 6px 14px; background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.60);
-      border-radius: 10px; cursor: pointer; font-family: var(--font);
-      font-size: 13px; transition: background 0.2s, color 0.2s;
-    }
+    .count-btn { padding: 6px 14px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.60); border-radius: 10px; cursor: pointer; font-family: var(--font); font-size: 13px; transition: background 0.2s, color 0.2s; }
     .count-btn.active { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.30); color: white; }
     .count-btn:hover { background: rgba(255,255,255,0.12); }
     .table-container { overflow-x: auto; background: rgba(0,0,0,0.18); border-radius: 14px; }
@@ -357,27 +511,14 @@
     th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06); }
     th { color: rgba(255,255,255,0.45); font-weight: 500; font-size: 13px; }
     td { color: rgba(255,255,255,0.85); }
-    .copy-btn {
-      background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.14);
-      color: white; padding: 4px 10px; border-radius: 8px; cursor: pointer;
-      font-size: 12px; font-family: var(--font); transition: background 0.2s;
-    }
+    .copy-btn { background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.14); color: white; padding: 4px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; font-family: var(--font); transition: background 0.2s; }
     .copy-btn:hover { background: rgba(255,255,255,0.22); }
 
     /* ─────────────────────────────────────────
-       TOAST NOTIFICATIONS
+       TOAST
     ───────────────────────────────────────── */
-    .toast-container {
-      position: fixed; top: 20px; right: 20px; z-index: 1000;
-      display: flex; flex-direction: column; gap: 10px;
-    }
-    .toast {
-      background: rgba(13,46,138,0.92); backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-left: 4px solid #2563ff; color: white; padding: 12px 20px;
-      border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.30);
-      transform: translateX(120%); transition: transform 0.4s cubic-bezier(0.16,1,0.3,1); font-size: 14px;
-    }
+    .toast-container { position: fixed; top: 20px; right: 20px; z-index: 1000; display: flex; flex-direction: column; gap: 10px; }
+    .toast { background: rgba(13,46,138,0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-left: 4px solid #2563ff; color: white; padding: 12px 20px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.30); transform: translateX(120%); transition: transform 0.4s cubic-bezier(0.16,1,0.3,1); font-size: 14px; }
     .toast.show { transform: translateX(0); }
     .toast.error { border-left-color: #ef4444; background: rgba(80,15,20,0.92); }
     .toast.success { border-left-color: #10b981; background: rgba(10,65,45,0.92); }
@@ -385,20 +526,24 @@
     @media (max-width: 480px) {
       .card-main { padding: 80px 64px; }
       .card-stack { width: 480px; }
+      .white-rect-wrap { width: 690px; height: 560px; }
+      .white-rect { padding: 180px; }
     }
   </style>
 </head>
 <body>
 
-  <!-- Toast 通知容器 -->
   <div class="toast-container" id="toast-container"></div>
 
-  <!-- ═══════════════════════════════════════════════════════════════════
-       SVG 裁切路径：32 点 Catmull-Rom 流体卡片形状
-       坐标系：objectBoundingBox (0~1，相对于 .card-main 自身)
-  ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 开发工具栏 -->
+  <div class="dev-toolbar">
+    <button class="dev-btn" id="btnOutline" onclick="toggleCardOutline()">蓝卡轮廓</button>
+  </div>
+
+  <!-- SVG 裁切路径 -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
+      <!-- 蓝卡形状 -->
       <clipPath id="cardShape" clipPathUnits="objectBoundingBox">
         <path d="
           M 0.284541,0.190900
@@ -437,102 +582,156 @@
           Z
         "/>
       </clipPath>
+
+      <!-- 白卡裁切路径（最终形状） -->
+      <clipPath id="whiteRectShape" clipPathUnits="objectBoundingBox">
+        <path d="
+          M 0.618196,0.247619
+          C 0.644766,0.251984 0.674879,0.256350 0.696457,0.264286
+          C 0.718035,0.272223 0.734622,0.283333 0.747665,0.295238
+          C 0.760709,0.307143 0.768116,0.321825 0.774718,0.335714
+          C 0.781320,0.349603 0.783414,0.363095 0.787279,0.378571
+          C 0.791144,0.394047 0.792754,0.409523 0.797907,0.428571
+          C 0.803060,0.447619 0.813366,0.474206 0.818196,0.492857
+          C 0.823027,0.511508 0.825443,0.523810 0.826892,0.540476
+          C 0.828341,0.557143 0.828824,0.577183 0.826892,0.592857
+          C 0.824960,0.608532 0.820129,0.622619 0.815298,0.634524
+          C 0.810467,0.646429 0.803543,0.655952 0.797907,0.664286
+          C 0.792271,0.672619 0.789211,0.676786 0.781481,0.684524
+          C 0.773752,0.692262 0.762319,0.702778 0.751530,0.710714
+          C 0.740741,0.718651 0.728824,0.725595 0.716747,0.732143
+          C 0.704670,0.738690 0.693076,0.744643 0.679066,0.750000
+          C 0.665056,0.755357 0.647343,0.761111 0.632689,0.764286
+          C 0.618035,0.767460 0.605958,0.767857 0.591143,0.769048
+          C 0.576328,0.770238 0.560870,0.769444 0.543800,0.771429
+          C 0.526731,0.773413 0.507085,0.778373 0.488728,0.780952
+          C 0.470370,0.783532 0.452335,0.786706 0.433655,0.786905
+          C 0.414976,0.787103 0.394525,0.785317 0.376651,0.782143
+          C 0.358776,0.778968 0.342673,0.775595 0.326409,0.767857
+          C 0.310145,0.760119 0.292754,0.750198 0.279066,0.735714
+          C 0.265378,0.721230 0.252174,0.702976 0.244283,0.680952
+          C 0.236393,0.658929 0.231884,0.633333 0.231723,0.603571
+          C 0.231562,0.573810 0.243156,0.536310 0.243317,0.502381
+          C 0.243478,0.468452 0.232045,0.430556 0.232689,0.400000
+          C 0.233333,0.369445 0.236876,0.342262 0.247182,0.319048
+          C 0.257488,0.295834 0.276168,0.274603 0.294525,0.260714
+          C 0.312882,0.246825 0.333334,0.241269 0.357327,0.235714
+          C 0.381321,0.230159 0.408534,0.226984 0.438486,0.227381
+          C 0.468438,0.227778 0.507085,0.234722 0.537037,0.238095
+          C 0.566989,0.241468 0.591626,0.243254 0.618196,0.247619
+          Z
+        "/>
+      </clipPath>
     </defs>
   </svg>
 
-  <!-- ══════════════════════════════════════════════════
-       BACKGROUND IMAGE (背景图 + 鼠标交互效果)
-  ════════════════════════════════════════════════════ -->
+  <!-- 背景图 -->
   <div class="bg-viewport" id="bgViewport">
     <img src="photo/登录界面背景图.png" alt="" draggable="false" id="bgImage">
   </div>
 
-  <!-- ══════════════════════════════════════════════════
-       LOGIN CARD  (3层堆叠纸板卡片)
-  ════════════════════════════════════════════════════ -->
+  <!-- 卡片堆叠区 -->
   <div class="card-stack">
 
-    <!-- 背衬板 3（最底，旋转 -4.5°） -->
+    <!-- 背衬板 3 -->
     <div class="plate plate-3"></div>
-    <!-- 背衬板 2（中间，旋转 +3°） -->
+    <!-- 背衬板 2 -->
     <div class="plate plate-2"></div>
 
-    <!-- 主卡片阴影包裹层（drop-shadow 跟随 clip-path 形状） -->
-    <div class="card-shadow">
-    <div class="card-main">
-
-      <!-- 品牌标题 -->
-      <div class="card-header">
-        <h1 class="brand-title">
-          <span class="brand-star">✦</span>
-          Zenith AI Bot
-        </h1>
-      </div>
-
-      <!-- 登录/注册 Tab 切换 -->
-      <div class="tab-bar">
-        <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">登录</button>
-        <button class="tab-btn" id="tab-register" onclick="switchTab('register')">注册</button>
-      </div>
-
-      <!-- 表单区 -->
-      <div class="form-body">
-
-        <!-- 登录表单（隐藏） -->
-        <form class="form-panel" id="form-login" style="display: none !important;" onsubmit="event.preventDefault(); doLogin();">
-          <div class="input-wrapper">
-            <input class="field-input" type="text" id="login-username" placeholder="用户名" autocomplete="username" required>
-          </div>
-          <div class="input-wrapper">
-            <input class="field-input" type="password" id="login-password" placeholder="密码" autocomplete="current-password" required>
-            <button type="button" class="pwd-toggle" onclick="togglePwd('login-password')" title="显示/隐藏密码">&#128065;</button>
-          </div>
-          <button type="submit" class="btn-submit" id="login-btn">
-            <span>登录</span>
-            <div class="spinner" id="login-spinner"></div>
-          </button>
-        </form>
-
-        <!-- 注册表单 (含激活码) -->
-        <form class="form-panel" id="form-register" onsubmit="event.preventDefault(); doRegister();">
-          <div class="input-wrapper">
-            <input class="field-input" type="text" id="reg-code" placeholder="激活码" autocomplete="off" required>
-          </div>
-          <div class="input-wrapper">
-            <input class="field-input" type="text" id="reg-username" placeholder="用户名" autocomplete="username" required>
-          </div>
-          <div class="input-wrapper">
-            <input class="field-input" type="password" id="reg-password" placeholder="密码" autocomplete="new-password" required>
-            <button type="button" class="pwd-toggle" onclick="togglePwd('reg-password')" title="显示/隐藏密码">&#128065;</button>
-          </div>
-          <button type="submit" class="btn-submit" id="reg-btn">
-            <span>激活注册</span>
-            <div class="spinner" id="reg-spinner"></div>
-          </button>
-        </form>
-
-      </div>
-
-      <!-- 页脚 -->
-      <div class="card-footer">
-        <div id="copyright-text">&copy; Zenith</div>
-        <div class="admin-link" id="admin-entry" onclick="openAdminModal()">&#9881; 管理端</div>
+    <!-- ═══ 白色矩形卡（1.5x 蓝卡） ═══ -->
+    <div class="white-rect-wrap" id="whiteRectWrap">
+      <div class="white-rect" id="whiteRect">
+        <!-- 品牌标题 -->
+        <div class="wc-header">
+          <h1 class="wc-brand-title">
+            <span class="wc-brand-star">✦</span>
+            Zenith AI Bot
+          </h1>
+        </div>
+        <!-- 表单 -->
+        <div class="wc-form-body">
+          <form class="wc-form-panel" onsubmit="event.preventDefault(); doLogin();">
+            <div class="input-wrapper">
+              <input class="wc-field-input" type="text" id="login-username" placeholder="用户名" autocomplete="username" required>
+            </div>
+            <div class="input-wrapper">
+              <input class="wc-field-input" type="password" id="login-password" placeholder="密码" autocomplete="current-password" required>
+              <button type="button" class="wc-pwd-toggle" onclick="togglePwd('login-password')" title="显示/隐藏密码">&#128065;</button>
+            </div>
+            <button type="submit" class="wc-btn-submit" id="login-btn">
+              <span>登录</span>
+              <div class="wc-spinner" id="login-spinner"></div>
+            </button>
+          </form>
+        </div>
+        <!-- 页脚 -->
+        <div class="wc-footer">
+          <div>&copy; Zenith</div>
+        </div>
       </div>
     </div>
-    </div><!-- /.card-shadow -->
+
+    <!-- ═══ 蓝卡 ═══ -->
+    <div class="card-shadow">
+      <div class="card-main">
+        <!-- 品牌标题 -->
+        <div class="card-header">
+          <h1 class="brand-title">
+            <span class="brand-star">✦</span>
+            Zenith AI Bot
+          </h1>
+        </div>
+
+        <div class="tab-bar">
+          <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">登录</button>
+          <button class="tab-btn" id="tab-register" onclick="switchTab('register')">注册</button>
+        </div>
+
+        <div class="form-body">
+          <form class="form-panel" id="form-login-blue" style="display: none !important;" onsubmit="event.preventDefault(); doLogin();">
+            <div class="input-wrapper">
+              <input class="field-input" type="text" placeholder="用户名" autocomplete="username" required>
+            </div>
+            <div class="input-wrapper">
+              <input class="field-input" type="password" placeholder="密码" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn-submit"><span>登录</span></button>
+          </form>
+
+          <form class="form-panel" id="form-register" onsubmit="event.preventDefault(); doRegister();">
+            <div class="input-wrapper">
+              <input class="field-input" type="text" id="reg-code" placeholder="激活码" autocomplete="off" required>
+            </div>
+            <div class="input-wrapper">
+              <input class="field-input" type="text" id="reg-username" placeholder="用户名" autocomplete="username" required>
+            </div>
+            <div class="input-wrapper">
+              <input class="field-input" type="password" id="reg-password" placeholder="密码" autocomplete="new-password" required>
+              <button type="button" class="pwd-toggle" onclick="togglePwd('reg-password')" title="显示/隐藏密码">&#128065;</button>
+            </div>
+            <button type="submit" class="btn-submit" id="reg-btn">
+              <span>激活注册</span>
+              <div class="spinner" id="reg-spinner"></div>
+            </button>
+          </form>
+        </div>
+
+        <div class="card-footer">
+          <div id="copyright-text">&copy; Zenith</div>
+          <div class="admin-link" id="admin-entry" onclick="openAdminModal()">&#9881; 管理端</div>
+        </div>
+      </div>
+    </div>
 
   </div>
 
-  <!-- ══════════════════════════════════════════════════
-       ADMIN MODAL (隐藏管理员面板)
-  ════════════════════════════════════════════════════ -->
+  <!-- ADMIN MODAL -->
   <div class="modal-overlay" id="admin-modal">
     <div class="modal-card">
       <div class="modal-header">
         <h3>管理控制台</h3>
         <button class="close-btn" onclick="closeAdminModal()">&times;</button>
       </div>
-
       <div id="admin-auth-section">
         <div class="input-wrapper" style="margin-bottom: 16px;">
           <input class="field-input" type="password" id="master-key-input" placeholder="Master Key">
@@ -542,7 +741,6 @@
           <div class="spinner" id="verify-spinner"></div>
         </button>
       </div>
-
       <div id="admin-panel-section" class="admin-panel">
         <div class="gen-section">
           <span>生成数量:</span>
@@ -567,104 +765,98 @@
     let selectedCount = 1;
 
     // ═══════════════════════════════════════════
-    // 背景图鼠标交互效果
+    // 蓝卡轮廓切换（全隐藏/显示）
+    // ═══════════════════════════════════════════
+    let outlineMode = false;
+    function toggleCardOutline() {
+      outlineMode = !outlineMode;
+      document.querySelector('.card-stack').classList.toggle('outline-mode', outlineMode);
+      document.getElementById('btnOutline').classList.toggle('active', outlineMode);
+    }
+
+    // ═══════════════════════════════════════════
+    // 背景图鼠标交互
     // ═══════════════════════════════════════════
     (function() {
       const bgViewport = document.getElementById('bgViewport');
-      let mouseX = 0.5, mouseY = 0.5;
-      let curX = 0.5, curY = 0.5;
-
+      let mouseX = 0.5, mouseY = 0.5, curX = 0.5, curY = 0.5;
       document.addEventListener('mousemove', function(e) {
         mouseX = e.clientX / window.innerWidth;
         mouseY = e.clientY / window.innerHeight;
       });
-
       function animate() {
         curX += (mouseX - curX) * 0.02;
         curY += (mouseY - curY) * 0.02;
-
-        // 视差偏移：最大 ±8px
-        var offsetX = (0.5 - curX) * 16;
-        var offsetY = (0.5 - curY) * 16;
-        bgViewport.style.transform =
-          'translate(' + offsetX.toFixed(2) + 'px, ' + offsetY.toFixed(2) + 'px)';
-
+        bgViewport.style.transform = 'translate(' + ((0.5-curX)*16).toFixed(2) + 'px,' + ((0.5-curY)*16).toFixed(2) + 'px)';
         requestAnimationFrame(animate);
       }
       requestAnimationFrame(animate);
     })();
 
-    // URL 检测显示管理端
+    // URL 检测
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('admin') === 'setup') {
-      document.getElementById('admin-entry').style.display = 'block';
-    }
+    if (urlParams.get('admin') === 'setup') document.getElementById('admin-entry').style.display = 'block';
 
     function showToast(msg, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      toast.className = `toast ${type}`;
-      toast.innerText = msg;
-      container.appendChild(toast);
-      setTimeout(() => toast.classList.add('show'), 10);
-      setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 400); }, 3000);
+      const c = document.getElementById('toast-container');
+      const t = document.createElement('div');
+      t.className = 'toast ' + type; t.innerText = msg; c.appendChild(t);
+      setTimeout(() => t.classList.add('show'), 10);
+      setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 3000);
     }
 
     function switchTab(tab) {
-      const isLogin = tab === 'login';
-      document.getElementById('tab-login').classList.toggle('active', isLogin);
-      document.getElementById('tab-register').classList.toggle('active', !isLogin);
-      document.getElementById('form-login').classList.toggle('hidden', !isLogin);
-      document.getElementById('form-register').classList.toggle('hidden', isLogin);
+      const isL = tab === 'login';
+      document.getElementById('tab-login').classList.toggle('active', isL);
+      document.getElementById('tab-register').classList.toggle('active', !isL);
+      document.getElementById('form-login-blue').classList.toggle('hidden', !isL);
+      document.getElementById('form-register').classList.toggle('hidden', isL);
     }
 
     function togglePwd(id) {
       const el = document.getElementById(id);
-      if (el) {
-        el.type = el.type === 'password' ? 'text' : 'password';
-      }
+      if (el) el.type = el.type === 'password' ? 'text' : 'password';
     }
 
-    function setBtnLoading(btnId, spinnerId, loading) {
-      const btn = document.getElementById(btnId);
-      if (!btn) return;
-      const span = btn.querySelector('span');
-      const spinner = document.getElementById(spinnerId);
-      btn.disabled = loading;
-      if (span) span.style.display = loading ? 'none' : 'inline-block';
-      if (spinner) spinner.style.display = loading ? 'inline-block' : 'none';
+    function setBtnLoading(btnId, spId, loading) {
+      const b = document.getElementById(btnId);
+      if (!b) return;
+      const s = b.querySelector('span'), sp = document.getElementById(spId);
+      b.disabled = loading;
+      if (s) s.style.display = loading ? 'none' : 'inline-block';
+      if (sp) sp.style.display = loading ? 'inline-block' : 'none';
     }
 
     async function doLogin() {
-      const username = document.getElementById('login-username').value.trim();
-      const password = document.getElementById('login-password').value;
-      if (!username || !password) { showToast('请填写完整信息', 'error'); return; }
+      const u = document.getElementById('login-username').value.trim();
+      const p = document.getElementById('login-password').value;
+      if (!u || !p) { showToast('请填写完整信息', 'error'); return; }
       setBtnLoading('login-btn', 'login-spinner', true);
       try {
         const res = await fetch(`${API_BASE}/api/auth/login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password })
+          body: JSON.stringify({ username: u, password: p })
         });
         const data = await res.json();
         if (data.ok) {
           localStorage.setItem('auth_token', data.token);
           document.cookie = `auth_token=${data.token}; path=/; max-age=${7*24*3600}`;
           window.location.href = '/';
-        } else { showToast(data.error || '登录失败', 'error'); }
+        } else showToast(data.error || '登录失败', 'error');
       } catch(e) { showToast('网络错误', 'error'); }
       finally { setBtnLoading('login-btn', 'login-spinner', false); }
     }
 
     async function doRegister() {
-      const code = document.getElementById('reg-code').value.trim();
-      const username = document.getElementById('reg-username').value.trim();
-      const password = document.getElementById('reg-password').value;
-      if (!code || !username || !password) { showToast('请填写完整信息', 'error'); return; }
+      const c = document.getElementById('reg-code').value.trim();
+      const u = document.getElementById('reg-username').value.trim();
+      const p = document.getElementById('reg-password').value;
+      if (!c || !u || !p) { showToast('请填写完整信息', 'error'); return; }
       setBtnLoading('reg-btn', 'reg-spinner', true);
       try {
         const res = await fetch(`${API_BASE}/api/auth/register`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code, username, password })
+          body: JSON.stringify({ code: c, username: u, password: p })
         });
         const data = await res.json();
         if (data.ok) {
@@ -672,7 +864,7 @@
           document.cookie = `auth_token=${data.token}; path=/; max-age=${7*24*3600}`;
           showToast('注册成功！即将跳转...', 'success');
           setTimeout(() => { window.location.href = '/'; }, 1000);
-        } else { showToast(data.error || '注册失败', 'error'); }
+        } else showToast(data.error || '注册失败', 'error');
       } catch(e) { showToast('网络错误', 'error'); }
       finally { setBtnLoading('reg-btn', 'reg-spinner', false); }
     }
@@ -691,16 +883,14 @@
           document.getElementById('admin-auth-section').style.display = 'none';
           document.getElementById('admin-panel-section').style.display = 'block';
           renderCodeList(data.codes);
-        } else { showToast(data.error || '密钥错误', 'error'); }
+        } else showToast(data.error || '密钥错误', 'error');
       } catch(e) { showToast('网络错误', 'error'); }
       finally { setBtnLoading('verify-btn', 'verify-spinner', false); }
     }
 
     function setCount(n) {
       selectedCount = n;
-      document.querySelectorAll('.count-btn').forEach(btn => {
-        btn.classList.toggle('active', parseInt(btn.innerText) === n);
-      });
+      document.querySelectorAll('.count-btn').forEach(b => b.classList.toggle('active', parseInt(b.innerText) === n));
     }
 
     function triggerGenerate() { generateCodes(selectedCount); }
@@ -713,7 +903,7 @@
         });
         const data = await res.json();
         if (data.ok) { showToast(`成功生成 ${data.codes.length} 个激活码`, 'success'); refreshCodeList(); }
-        else { showToast(data.error || '生成失败', 'error'); }
+        else showToast(data.error || '生成失败', 'error');
       } catch(e) { showToast('网络错误', 'error'); }
     }
 
@@ -734,16 +924,16 @@
       }
       codes.forEach(c => {
         const tr = document.createElement('tr');
-        const tdCode = document.createElement('td'); tdCode.innerText = c.code || c;
-        const tdStatus = document.createElement('td'); tdStatus.innerHTML = (c.used || false) ? '已使用' : '未使用';
-        const tdUser = document.createElement('td'); tdUser.innerText = c.user || '-';
-        const tdAct = document.createElement('td');
+        const tc = document.createElement('td'); tc.innerText = c.code || c;
+        const ts = document.createElement('td'); ts.innerHTML = (c.used || false) ? '已使用' : '未使用';
+        const tu = document.createElement('td'); tu.innerText = c.user || '-';
+        const ta = document.createElement('td');
         const btn = document.createElement('button');
         btn.className = 'copy-btn'; btn.innerText = '复制';
-        const codeText = typeof c === 'string' ? c : (c.code || '');
-        btn.onclick = () => { navigator.clipboard.writeText(codeText); showToast('已复制到剪贴板', 'success'); };
-        tdAct.appendChild(btn);
-        tr.append(tdCode, tdStatus, tdUser, tdAct);
+        const ct = typeof c === 'string' ? c : (c.code || '');
+        btn.onclick = () => { navigator.clipboard.writeText(ct); showToast('已复制', 'success'); };
+        ta.appendChild(btn);
+        tr.append(tc, ts, tu, ta);
         tbody.appendChild(tr);
       });
     }
