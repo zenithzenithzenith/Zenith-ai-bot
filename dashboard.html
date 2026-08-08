@@ -4022,7 +4022,7 @@
           </div>
           <div class="flex items-center gap-3">
             <button id="btn-refresh-preview"
-              onclick="cachedPreviewReport = null; loadPreviewFromHistory();"
+              onclick="cachedPreviewReport = null; loadPreviewFromHistory(null, true);"
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all btn-press"
               title="重新从后端加载最近一次推送报告"
             >
@@ -4751,9 +4751,9 @@
       const dir = (prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx)
         ? (nextIdx > prevIdx ? 1 : -1) : 0;
 
-      // 位移量
-      const ENTER_Y = dir === 1 ? 32 : (dir === -1 ? -32 : 12);
-      const EXIT_Y  = dir === 1 ? -16 : (dir === -1 ? 16 : -8);
+      // 位移量（滚动式：点击上方 → 内容向上滚 → 旧面板往上退、新面板从下方来）
+      const ENTER_Y = dir === 1 ? -32 : (dir === -1 ? 32 : 12);
+      const EXIT_Y  = dir === 1 ? 16 : (dir === -1 ? -16 : -8);
 
       const currentPanel = document.querySelector('section[id^="panel-"]:not(.hidden)');
 
@@ -4764,20 +4764,17 @@
           nextPanel.classList.remove('hidden');
           nextPanel.style.transition = 'none';
           nextPanel.style.opacity = '0';
-          nextPanel.style.transform = `translateY(${ENTER_Y}px) scale(0.98)`;
-          nextPanel.style.filter = 'blur(4px)';
+          nextPanel.style.transform = `translateY(${ENTER_Y}px)`;
           nextPanel.offsetHeight; // 强制 reflow，确保浏览器记住起始状态
           // 概览面板：立即触发卡片入场动画（与面板淡入同步）
           if (panelId === 'overview') triggerOverviewEnterAnimation();
-          nextPanel.style.transition = 'opacity 350ms cubic-bezier(0.05, 0.7, 0.1, 1), transform 400ms cubic-bezier(0.05, 0.7, 0.1, 1), filter 350ms cubic-bezier(0.05, 0.7, 0.1, 1)';
+          nextPanel.style.transition = 'opacity 350ms cubic-bezier(0.05, 0.7, 0.1, 1), transform 400ms cubic-bezier(0.05, 0.7, 0.1, 1)';
           nextPanel.style.opacity = '1';
-          nextPanel.style.transform = 'translateY(0) scale(1)';
-          nextPanel.style.filter = 'blur(0)';
+          nextPanel.style.transform = 'translateY(0)';
           setTimeout(() => {
             nextPanel.style.transition = '';
             nextPanel.style.opacity = '';
             nextPanel.style.transform = '';
-            nextPanel.style.filter = '';
             // 入场动画结束后再加载数据，避免 DOM 修改干扰过渡
             loadPanelData(panelId);
           }, 400);
@@ -4788,18 +4785,15 @@
         // 退出动画：先确保当前状态明确 → 设 transition → 再改目标值
         currentPanel.style.transition = 'none';
         currentPanel.style.opacity = '1';
-        currentPanel.style.transform = 'translateY(0) scale(1)';
-        currentPanel.style.filter = 'blur(0)';
+        currentPanel.style.transform = 'translateY(0)';
         currentPanel.offsetHeight; // 强制 reflow，确保浏览器记住起始状态
-        currentPanel.style.transition = 'opacity 200ms cubic-bezier(0.3, 0, 0.8, 0.15), transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15), filter 200ms cubic-bezier(0.3, 0, 0.8, 0.15)';
+        currentPanel.style.transition = 'opacity 200ms cubic-bezier(0.3, 0, 0.8, 0.15), transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15)';
         currentPanel.style.opacity = '0';
-        currentPanel.style.transform = `translateY(${EXIT_Y}px) scale(0.99)`;
-        currentPanel.style.filter = 'blur(2px)';
+        currentPanel.style.transform = `translateY(${EXIT_Y}px)`;
         setTimeout(() => {
           currentPanel.classList.add('hidden');
           currentPanel.style.opacity = '';
           currentPanel.style.transform = '';
-          currentPanel.style.filter = '';
           currentPanel.style.transition = '';
           showNext();
         }, 200);
@@ -6215,7 +6209,9 @@
     }
 
     // ==================== PANEL 5: PREVIEW ====================
-    async function loadPreviewFromHistory(targetRunId) {
+    let _cachedPreviewRunId = null;  // 缓存已渲染的 runId，跳过重复渲染
+
+    async function loadPreviewFromHistory(targetRunId, forceRefresh) {
       const emptyEl = document.getElementById('preview-empty-state');
       const bodyEl = document.getElementById('preview-md-body');
       const badgeEl = document.getElementById('preview-meta-badge');
@@ -6231,9 +6227,17 @@
         }
 
         if (!runId) {
+          _cachedPreviewRunId = null;
           if (emptyEl) emptyEl.classList.remove('hidden');
           if (bodyEl) bodyEl.classList.add('hidden');
           if (badgeEl) badgeEl.classList.add('hidden');
+          return;
+        }
+
+        // 缓存命中：相同 runId 且非强制刷新 → 跳过重渲染
+        if (runId === _cachedPreviewRunId && !forceRefresh) {
+          if (emptyEl) emptyEl.classList.add('hidden');
+          if (bodyEl) bodyEl.classList.remove('hidden');
           return;
         }
 
@@ -6295,6 +6299,7 @@
 
         bodyEl.innerHTML = html;
         lucide.createIcons();
+        _cachedPreviewRunId = runId;  // 记录已渲染的 runId
 
       } catch (err) {
         console.warn('加载预览报告失败:', err);
@@ -8548,6 +8553,8 @@
       // 立即检测一次连接状态与初始化数据联通
       checkServiceStatus();
       initDashboard();
+      // 后台预加载报告预览数据（确保首次切换到 preview 面板时内容已就绪）
+      loadPreviewFromHistory();
       // 面板恢复：优先 URL hash，其次 localStorage，最后默认 preview
       const validPanels = ['overview','history','feeds','filter','preview','tweet','aigcDedup','logs','tokenStats','settings','dedup'];
       const hashPanel = window.location.hash.replace('#', '');
