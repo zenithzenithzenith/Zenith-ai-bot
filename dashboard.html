@@ -2406,14 +2406,9 @@
       box-shadow: 0 1px 3px rgba(27,111,255,0.05) !important;
       z-index: 1;
       opacity: 0;
-      animation: m3-slide-in 0.5s var(--m3-ease-emphasized-decel, cubic-bezier(0.05,0.7,0.1,1)) forwards;
-      /* 入场动画结束后由 JS（animationend）移除 animation，释放 transform 供 hover/active 使用 */
+      /* 入场动画由 triggerOverviewEnterAnimation() 统一控制，CSS 不自动播放 */
+      animation: none;
     }
-    /* staggered 入场 */
-    #ov-stats-grid .ov-card:nth-child(1) { animation-delay: 0.05s; }
-    #ov-stats-grid .ov-card:nth-child(2) { animation-delay: 0.12s; }
-    #ov-stats-grid .ov-card:nth-child(3) { animation-delay: 0.19s; }
-    #ov-stats-grid .ov-card:nth-child(4) { animation-delay: 0.26s; }
 
     /* ── 80x80 Telemetric Ring 圆环监护仪 ── */
     .ov-telemetric-ring {
@@ -2757,7 +2752,8 @@
       grid-template-columns: 360px 1fr !important;
       gap: 20px !important;
       opacity: 0;
-      animation: m3-slide-in 0.5s cubic-bezier(0.05,0.7,0.1,1) 0.36s forwards;
+      /* 入场动画由 triggerOverviewEnterAnimation() 统一控制 */
+      animation: none;
     }
     @media (max-width: 1024px) {
       #panel-overview .ov-bottom-zone {
@@ -3187,42 +3183,42 @@
       </div>
 
       <!-- Navigation Menu -->
-      <nav class="mt-6 space-y-1 relative" id="sidebar-nav">
+      <nav class="mt-6 space-y-1 relative" id="sidebar-nav" style="opacity:0; transition: opacity 200ms ease;">
         <!-- 滑动指示器 -->
         <div id="nav-slider" class="nav-slider-indicator" aria-hidden="true"></div>
-        <a href="#" onclick="switchPanel('overview')" id="nav-overview" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
+        <a href="javascript:void(0)" onclick="switchPanel('overview')" id="nav-overview" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
           <i data-lucide="layout-dashboard" class="w-[18px] h-[18px]"></i>
           <span class="nav-item-label">概览</span>
         </a>
-        <a href="#" onclick="switchPanel('history')" id="nav-history" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
+        <a href="javascript:void(0)" onclick="switchPanel('history')" id="nav-history" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
           <i data-lucide="history" class="w-[18px] h-[18px]"></i>
           <span class="nav-item-label">历史记录</span>
         </a>
-        <a href="#" onclick="switchPanel('feeds')" id="nav-feeds" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
+        <a href="javascript:void(0)" onclick="switchPanel('feeds')" id="nav-feeds" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
           <i data-lucide="rss" class="w-[18px] h-[18px]"></i>
           <span class="nav-item-label">信源管理</span>
         </a>
-        <a href="#" onclick="switchPanel('filter')" id="nav-filter" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
+        <a href="javascript:void(0)" onclick="switchPanel('filter')" id="nav-filter" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
           <i data-lucide="sliders" class="w-[18px] h-[18px]"></i>
           <span class="nav-item-label">筛选偏好</span>
         </a>
-        <a href="#" onclick="switchPanel('preview')" id="nav-preview" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
+        <a href="javascript:void(0)" onclick="switchPanel('preview')" id="nav-preview" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
           <i data-lucide="file-text" class="w-[18px] h-[18px]"></i>
           <span class="nav-item-label">报告预览</span>
         </a>
-        <a href="#" onclick="switchPanel('tweet')" id="nav-tweet" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
+        <a href="javascript:void(0)" onclick="switchPanel('tweet')" id="nav-tweet" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
           <i data-lucide="pen-square" class="w-[18px] h-[18px]"></i>
           <span class="nav-item-label"> 写推文</span>
         </a>
-        <a href="#" onclick="switchPanel('aigcDedup')" id="nav-aigcDedup" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
+        <a href="javascript:void(0)" onclick="switchPanel('aigcDedup')" id="nav-aigcDedup" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
           <i data-lucide="scissors" class="w-[18px] h-[18px]"></i>
           <span class="nav-item-label">AIGC去重</span>
         </a>
-        <a href="#" onclick="switchPanel('logs')" id="nav-logs" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
+        <a href="javascript:void(0)" onclick="switchPanel('logs')" id="nav-logs" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
           <i data-lucide="terminal" class="w-[18px] h-[18px]"></i>
           <span class="nav-item-label">日志查看</span>
         </a>
-        <a href="#" onclick="switchPanel('tokenStats')" id="nav-tokenStats" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
+        <a href="javascript:void(0)" onclick="switchPanel('tokenStats')" id="nav-tokenStats" class="nav-item flex items-center gap-3 py-2.5 px-3 rounded-xl text-sm text-slate-500 hover:text-slate-200 hover:bg-white/[0.03] transition-all font-medium">
           <i data-lucide="bar-chart-3" class="w-[18px] h-[18px]"></i>
           <span class="nav-item-label">Token统计</span>
         </a>
@@ -3271,7 +3267,7 @@
           <i data-lucide="log-out" class="w-3 h-3"></i>
           退出登录
         </button>
-        <a id="api-docs-link" href="#" target="_blank" class="text-xs text-slate-600 hover:text-slate-400 font-semibold hover:underline">
+        <a id="api-docs-link" href="javascript:void(0)" target="_blank" class="text-xs text-slate-600 hover:text-slate-400 font-semibold hover:underline">
           API
         </a>
         <div class="p-1.5 text-slate-400 hover:text-slate-200 transition-all cursor-pointer rounded hover:bg-white/[0.03]" onclick="fetchStatus(); spinRefreshIcon(document.getElementById('top-refresh-spinner'));">
@@ -4621,7 +4617,7 @@
       }
     };
 
-    let activePanel = 'overview';
+    let activePanel = null;
     let serviceOnline = false;
     let isWorkflowRunning = false;
     let activeLogLines = [];
@@ -4704,19 +4700,75 @@
       setTimeout(() => toastEl.remove(), 200);
     }
 
-    function switchPanel(panelId) {
+    // 面板顺序映射（与侧边栏 nav 排列一致，含隐藏面板）
+    const _PANEL_ORDER = ['overview','history','feeds','filter','preview','tweet','aigcDedup','dedup','logs','tokenStats','settings'];
+
+    // 面板数据加载：入场动画结束后执行，避免 DOM 修改干扰过渡动画
+    function loadPanelData(panelId) {
+      if (panelId === 'overview') {
+        fetchStatus();
+      } else if (panelId === 'history') {
+        fetchHistory();
+      } else if (panelId === 'feeds') {
+        fetchFeeds();
+      } else if (panelId === 'filter') {
+        fetchFilterConfig();
+      } else if (panelId === 'preview') {
+        loadPreviewFromHistory();
+      } else if (panelId === 'logs') {
+        setLogLinesLimit(activeLogLinesCount);
+        setLogLevelFilter(currentLevel);
+        startLogsInterval();
+      } else if (panelId === 'dedup') {
+        fetchDedup(1);
+      } else if (panelId === 'tweet') {
+        fetchTweetSkillInfo();
+        fetchTweetDedupList();
+      } else if (panelId === 'settings') {
+        fetchNotificationConfig();
+      } else if (panelId === 'tokenStats') {
+        loadTokenStats();
+      }
+    }
+
+    function switchPanel(panelId, skipHashUpdate) {
+      // 同面板不重复切换
+      if (activePanel === panelId) return;
+
+      const prevPanel = activePanel;
       activePanel = panelId;
+
+      // 持久化当前面板到 localStorage（刷新/重定向后恢复）
+      localStorage.setItem('activePanel', panelId);
+      // 同步 URL hash（供前进后退恢复面板）
+      if (!skipHashUpdate) {
+        history.replaceState(null, '', '#' + panelId);
+      }
+
+      // 判断切换方向：向下(+1) / 向上(-1) / 同面板或未知(0)
+      const prevIdx = _PANEL_ORDER.indexOf(prevPanel);
+      const nextIdx = _PANEL_ORDER.indexOf(panelId);
+      const dir = (prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx)
+        ? (nextIdx > prevIdx ? 1 : -1) : 0;
+
+      // 位移量
+      const ENTER_Y = dir === 1 ? 32 : (dir === -1 ? -32 : 12);
+      const EXIT_Y  = dir === 1 ? -16 : (dir === -1 ? 16 : -8);
 
       const currentPanel = document.querySelector('section[id^="panel-"]:not(.hidden)');
 
       const showNext = () => {
         const nextPanel = document.getElementById(`panel-${panelId}`);
         if (nextPanel) {
-          nextPanel.style.opacity = '0';
-          nextPanel.style.transform = 'translateY(12px) scale(0.98)';
-          nextPanel.style.filter = 'blur(4px)';
+          // 进入动画：先移除 hidden → 设起始状态 → reflow → 设 transition → 设目标值
           nextPanel.classList.remove('hidden');
-          nextPanel.offsetHeight;
+          nextPanel.style.transition = 'none';
+          nextPanel.style.opacity = '0';
+          nextPanel.style.transform = `translateY(${ENTER_Y}px) scale(0.98)`;
+          nextPanel.style.filter = 'blur(4px)';
+          nextPanel.offsetHeight; // 强制 reflow，确保浏览器记住起始状态
+          // 概览面板：立即触发卡片入场动画（与面板淡入同步）
+          if (panelId === 'overview') triggerOverviewEnterAnimation();
           nextPanel.style.transition = 'opacity 350ms cubic-bezier(0.05, 0.7, 0.1, 1), transform 400ms cubic-bezier(0.05, 0.7, 0.1, 1), filter 350ms cubic-bezier(0.05, 0.7, 0.1, 1)';
           nextPanel.style.opacity = '1';
           nextPanel.style.transform = 'translateY(0) scale(1)';
@@ -4726,17 +4778,23 @@
             nextPanel.style.opacity = '';
             nextPanel.style.transform = '';
             nextPanel.style.filter = '';
-            // 触发概览面板卡片入场动画
-            if (panelId === 'overview') triggerOverviewEnterAnimation();
+            // 入场动画结束后再加载数据，避免 DOM 修改干扰过渡
+            loadPanelData(panelId);
           }, 400);
         }
       };
 
       if (currentPanel) {
-        currentPanel.style.opacity = '0';
-        currentPanel.style.transform = 'translateY(-8px) scale(0.99)';
-        currentPanel.style.filter = 'blur(2px)';
+        // 退出动画：先确保当前状态明确 → 设 transition → 再改目标值
+        currentPanel.style.transition = 'none';
+        currentPanel.style.opacity = '1';
+        currentPanel.style.transform = 'translateY(0) scale(1)';
+        currentPanel.style.filter = 'blur(0)';
+        currentPanel.offsetHeight; // 强制 reflow，确保浏览器记住起始状态
         currentPanel.style.transition = 'opacity 200ms cubic-bezier(0.3, 0, 0.8, 0.15), transform 200ms cubic-bezier(0.3, 0, 0.8, 0.15), filter 200ms cubic-bezier(0.3, 0, 0.8, 0.15)';
+        currentPanel.style.opacity = '0';
+        currentPanel.style.transform = `translateY(${EXIT_Y}px) scale(0.99)`;
+        currentPanel.style.filter = 'blur(2px)';
         setTimeout(() => {
           currentPanel.classList.add('hidden');
           currentPanel.style.opacity = '';
@@ -4760,35 +4818,19 @@
 
       document.getElementById('sidebar').classList.add('-translate-x-full');
 
-      if (panelId === 'overview') {
-        fetchStatus();
-      } else if (panelId === 'history') {
-        fetchHistory();
-      } else if (panelId === 'feeds') {
-        fetchFeeds();
-      } else if (panelId === 'filter') {
-        fetchFilterConfig();
-      } else if (panelId === 'preview') {
-        loadPreviewFromHistory();   // 先从历史加载，再渲染
-      } else if (panelId === 'logs') {
-        setLogLinesLimit(activeLogLinesCount);
-        setLogLevelFilter(currentLevel);
-        startLogsInterval();
-      } else if (panelId === 'dedup') {
-        fetchDedup(1);
-      } else if (panelId === 'tweet') {
-        fetchTweetSkillInfo();
-        fetchTweetDedupList();
-      } else if (panelId === 'settings') {
-        fetchNotificationConfig();
-      } else if (panelId === 'tokenStats') {
-        loadTokenStats();
-      }
-
       if (panelId !== 'logs') {
         clearInterval(logAutoRefreshInterval);
       }
     }
+
+    // ── 浏览器前进/后退时跟随 hash 切换面板 ──
+    window.addEventListener('hashchange', () => {
+      const h = window.location.hash.replace('#', '');
+      const valid = ['overview','history','feeds','filter','preview','tweet','aigcDedup','logs','tokenStats','settings','dedup'];
+      if (valid.includes(h) && h !== activePanel) {
+        switchPanel(h, true);
+      }
+    });
 
     // ── XSS 转义工具函数 ──
     function escapeHTML(str) {
@@ -6916,7 +6958,8 @@
 
         switchSchedulerMode(currentSchedulerMode);
       } catch (err) {
-        showToast("获取调度配置失败: " + err.message, "error");
+        // 调度接口尚未实现时静默降级，不弹错误提示
+        console.warn('[Scheduler] 配置接口不可用:', err.message);
       }
     }
 
@@ -8505,10 +8548,19 @@
       // 立即检测一次连接状态与初始化数据联通
       checkServiceStatus();
       initDashboard();
-      switchPanel('preview');
+      // 面板恢复：优先 URL hash，其次 localStorage，最后默认 preview
+      const validPanels = ['overview','history','feeds','filter','preview','tweet','aigcDedup','logs','tokenStats','settings','dedup'];
+      const hashPanel = window.location.hash.replace('#', '');
+      const storedPanel = localStorage.getItem('activePanel') || '';
+      const initialPanel = (validPanels.includes(hashPanel) && hashPanel) || (validPanels.includes(storedPanel) && storedPanel) || 'preview';
+      switchPanel(initialPanel, true);
 
-      // 延迟一帧初始化滑动指示器（等 nav 渲染完成）
-      requestAnimationFrame(() => initNavSlider());
+      // 延迟一帧初始化滑动指示器（等 nav 渲染完成），然后淡入 nav
+      requestAnimationFrame(() => {
+        initNavSlider();
+        const nav = document.getElementById('sidebar-nav');
+        if (nav) nav.style.opacity = '1';
+      });
 
       // Initialize next run countdown updates
       fetchSchedulerConfig();
@@ -8595,10 +8647,13 @@
       }, (delay + 0.5 + 0.15) * 1000);
     }
 
-    /** 概览卡片入场重播 — v8.1 入场→释放 版 */
+    /** 概览卡片入场重播 — v8.2 统一由 JS 显式控制动画，防重入 */
+    let _overviewAnimating = false;
     function triggerOverviewEnterAnimation() {
+      if (_overviewAnimating) return;
+      _overviewAnimating = true;
       const panel = document.getElementById('panel-overview');
-      if (!panel) return;
+      if (!panel) { _overviewAnimating = false; return; }
 
       // 1. 非 stat-card 的装饰元素：重播入场动画
       const animatedEls = panel.querySelectorAll(
@@ -8611,28 +8666,24 @@
         el.style.animation = saved || '';
       });
 
-      // 2. 4 张统计卡片：先清除 inline override → 强制 reflow → CSS 动画重播 → animationend 释放
+      // 2. 4 张统计卡片：显式设置入场动画（含 stagger 延迟）
+      const statDelays = [0.05, 0.12, 0.19, 0.26];
       const statCards = panel.querySelectorAll('#ov-stats-grid .ov-card');
-      statCards.forEach(card => {
-        // 移除上次释放遗留的 inline 样式，让 CSS animation 重新接管
-        card.style.removeProperty('animation');
-        card.style.removeProperty('opacity');
-        // 强制 reflow 重启动画
+      statCards.forEach((card, i) => {
+        card.style.opacity = '0';
         card.style.animation = 'none';
-        card.offsetHeight;
-        card.style.removeProperty('animation');
-        // 动画结束后释放 transform
+        card.offsetHeight; // 强制 reflow
+        card.style.animation = `m3-slide-in 0.5s cubic-bezier(0.05,0.7,0.1,1) ${statDelays[i]}s forwards`;
         _setupStatCardRelease(card);
       });
 
-      // 3. 底部双栏区域：同样处理 forwards 冻结
+      // 3. 底部双栏区域
       const bottomZone = panel.querySelector('.ov-bottom-zone');
       if (bottomZone) {
-        bottomZone.style.removeProperty('animation');
-        bottomZone.style.removeProperty('opacity');
+        bottomZone.style.opacity = '0';
         bottomZone.style.animation = 'none';
-        bottomZone.offsetHeight;
-        bottomZone.style.removeProperty('animation');
+        bottomZone.offsetHeight; // 强制 reflow
+        bottomZone.style.animation = 'm3-slide-in 0.5s cubic-bezier(0.05,0.7,0.1,1) 0.36s forwards';
         const bzOnEnd = (e) => {
           if (e.animationName === 'm3-slide-in') {
             bottomZone.style.animation = 'none';
@@ -8647,33 +8698,12 @@
           bottomZone.removeEventListener('animationend', bzOnEnd);
         }, 1100);
       }
+
+      // 动画全部结束后释放守卫（最晚的 bottomZone 1100ms + 卡片 910ms）
+      setTimeout(() => { _overviewAnimating = false; }, 1200);
     }
 
-    /** 首次加载时也为统计卡片设置 animationend 释放（非面板切换场景） */
-    window.addEventListener('DOMContentLoaded', () => {
-      const panel = document.getElementById('panel-overview');
-      if (!panel) return;
-      panel.querySelectorAll('#ov-stats-grid .ov-card').forEach(card => {
-        _setupStatCardRelease(card);
-      });
-      // 底部区域
-      const bottomZone = panel.querySelector('.ov-bottom-zone');
-      if (bottomZone) {
-        const bzOnEnd = (e) => {
-          if (e.animationName === 'm3-slide-in') {
-            bottomZone.style.animation = 'none';
-            bottomZone.style.opacity = '1';
-            bottomZone.removeEventListener('animationend', bzOnEnd);
-          }
-        };
-        bottomZone.addEventListener('animationend', bzOnEnd);
-        setTimeout(() => {
-          bottomZone.style.animation = 'none';
-          bottomZone.style.opacity = '1';
-          bottomZone.removeEventListener('animationend', bzOnEnd);
-        }, 1100);
-      }
-    });
+    /** 入场动画已统一由 triggerOverviewEnterAnimation() 控制（CSS animation: none），无需 DOMContentLoaded 自动释放 */
 
     /** 为通用卡片/按钮添加 m3-card-glow 和 m3-ripple */
     function enhanceM3Interactions() {
