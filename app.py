@@ -5,16 +5,21 @@ import secrets
 import string
 import random
 from datetime import datetime, timezone, timedelta
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Body, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from dotenv import load_dotenv
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 
 import config
 import database
 import scraper
 import ai_filter
 import push
+import feed_discovery as fd
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
@@ -34,10 +39,124 @@ if not any(isinstance(h, logging.FileHandler) for h in root_logger.handlers):
 
 logger = logging.getLogger("app")
 
-app = FastAPI(title="AI News Bot Backend")
+# ══════════════════════════════════════════════════════════
+#  全局调度器 & 运行锁
+# ══════════════════════════════════════════════════════════
+scheduler = AsyncIOScheduler(timezone="Asia/Shanghai")
+SCHEDULER_CONFIG_FILE = os.path.join(BASE_DIR, "scheduler_config.json")
 
 # 全局取消运行集合
 CANCELLED_RUNS = set()
+
+# 互斥锁：同一时刻只允许一个 pipeline 在跑
+_pipeline_running = False
+
+
+def _load_scheduler_config() -> dict:
+    """从 JSON 文件读取调度配置"""
+    if os.path.exists(SCHEDULER_CONFIG_FILE):
+        try:
+            with open(SCHEDULER_CONFIG_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {"mode": "absolute", "absolute_times": [], "interval_seconds": 7200, "enabled": False}
+
+
+def _save_scheduler_config(cfg: dict):
+    """持久化调度配置"""
+    with open(SCHEDULER_CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+
+
+def _rebuild_scheduler_jobs(cfg: dict):
+    """根据配置重建 APScheduler job（先清后加）"""
+    # 移除旧 job
+    for job in scheduler.get_jobs():
+        if job.id.startswith("auto_run_"):
+            scheduler.remove_job(job.id)
+
+    if not cfg.get("enabled"):
+        return
+
+    mode = cfg.get("mode", "absolute")
+    if mode == "absolute":
+        times = cfg.get("absolute_times", [])
+        for idx, t in enumerate(times):
+            parts = t.strip().split(":")
+            if len(parts) != 2:
+                continue
+            hour, minute = int(parts[0]), int(parts[1])
+            scheduler.add_job(
+                _scheduled_run,
+                CronTrigger(hour=hour, minute=minute, timezone="Asia/Shanghai"),
+                id=f"auto_run_cron_{idx}",
+                replace_existing=True,
+                name=f"自动调度 {t}",
+            )
+            logger.info(f"调度器：已注册 CronTrigger 每日 {t}")
+    else:
+        seconds = cfg.get("interval_seconds", 7200)
+        scheduler.add_job(
+            _scheduled_run,
+            IntervalTrigger(seconds=seconds, timezone="Asia/Shanghai"),
+            id="auto_run_interval",
+            replace_existing=True,
+            name=f"自动调度 间隔{seconds}秒",
+        )
+        logger.info(f"调度器：已注册 IntervalTrigger 每 {seconds} 秒")
+
+
+async def _scheduled_run():
+    """调度器触发的 pipeline 执行"""
+    global _pipeline_running
+    if _pipeline_running:
+        logger.warning("调度器：上一轮尚未结束，本轮跳过")
+        return
+    run_id = f"run_{datetime.now().strftime('%Y%m%d_%H%M%S')}_auto"
+    feeds = config.get_feeds()
+    enabled_feeds = [f for f in feeds if f.get("enabled", True) is not False]
+    database.create_run(run_id, len(enabled_feeds))
+    logger.info(f"调度器：自动触发 {run_id}")
+    await run_pipeline_task(run_id, enabled_feeds)
+
+
+def _fix_zombie_runs():
+    """启动时自动修复「running」状态的僵尸 run → 标记为 failed"""
+    try:
+        with database.get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT id FROM runs WHERE status = 'running'")
+            rows = cursor.fetchall()
+            if rows:
+                ids = [r["id"] for r in rows]
+                placeholders = ",".join("?" for _ in ids)
+                cursor.execute(
+                    f"UPDATE runs SET status = 'failed' WHERE id IN ({placeholders})",
+                    ids,
+                )
+                conn.commit()
+                logger.info(f"启动修复：{len(ids)} 个僵尸 run 已标记为 failed: {ids}")
+    except Exception as e:
+        logger.warning(f"启动修复僵尸 run 时出错: {e}")
+
+
+@asynccontextmanager
+async def lifespan(app):
+    """FastAPI 生命周期：启动调度器 + 修复僵尸，关闭时清理"""
+    _fix_zombie_runs()
+    cfg = _load_scheduler_config()
+    _rebuild_scheduler_jobs(cfg)
+    if not scheduler.running:
+        scheduler.start()
+        logger.info("调度器已启动")
+    yield
+    if scheduler.running:
+        scheduler.shutdown(wait=False)
+        logger.info("调度器已关闭")
+
+
+app = FastAPI(title="AI News Bot Backend", lifespan=lifespan)
 
 # 允许跨域（CORS 全开，本地开发用）
 app.add_middleware(
@@ -529,13 +648,11 @@ def get_settings_api(unmask: bool = True):
 
     llm = config.get_llm_config()
     filter_cfg = config.get_filter_config()
+    wx_effective = config.get_wxpusher_config()
+    wx_enabled = config.is_wxpusher_enabled()
 
-    wx = channels.get("wxpusher", {}) if isinstance(channels, dict) else {}
-    wx_cfg = wx.get("config", {}) if isinstance(wx, dict) else {}
-    wx_enabled = wx.get("enabled", False) if isinstance(wx, dict) else False
-
-    app_token = wx_cfg.get("app_token", "")
-    uid = wx_cfg.get("uid", "")
+    app_token = wx_effective.get("app_token", "")
+    uid = wx_effective.get("uid", "")
     api_key = llm.get("api_key", "")
 
     return {
@@ -673,7 +790,7 @@ def get_filter_config_route():
 @app.get("/api/channels-config")
 @app.get("/config/notification")
 def get_channels_config_route():
-    """返回推送渠道配置（敏感字段脱敏）"""
+    """返回推送渠道配置（敏感字段脱敏），env 优先 + JSON 兜底"""
     channels_file = os.path.join(BASE_DIR, "channels_config.json")
     ch_data = {}
     if os.path.exists(channels_file):
@@ -683,12 +800,25 @@ def get_channels_config_route():
         except Exception:
             pass
 
-    if "wxpusher" in ch_data and "config" in ch_data["wxpusher"]:
-        wx_cfg = ch_data["wxpusher"]["config"]
-        if "app_token" in wx_cfg:
-            wx_cfg["app_token"] = mask_secret(wx_cfg["app_token"])
-        if "uid" in wx_cfg:
-            wx_cfg["uid"] = mask_secret(wx_cfg["uid"])
+    # 合并 env 变量到 wxpusher config（env 优先）
+    wx_effective = config.get_wxpusher_config()
+    if "wxpusher" not in ch_data:
+        ch_data["wxpusher"] = {"enabled": False, "config": {}}
+    if "config" not in ch_data["wxpusher"]:
+        ch_data["wxpusher"]["config"] = {}
+    wx_cfg = ch_data["wxpusher"]["config"]
+    # env 有值则覆盖 JSON 中的空值
+    if wx_effective.get("app_token"):
+        wx_cfg["app_token"] = wx_effective["app_token"]
+    if wx_effective.get("uid"):
+        wx_cfg["uid"] = wx_effective["uid"]
+    ch_data["wxpusher"]["enabled"] = config.is_wxpusher_enabled()
+
+    # 脱敏
+    if "app_token" in wx_cfg:
+        wx_cfg["app_token"] = mask_secret(wx_cfg["app_token"])
+    if "uid" in wx_cfg:
+        wx_cfg["uid"] = mask_secret(wx_cfg["uid"])
 
     if "telegram" in ch_data and "config" in ch_data["telegram"]:
         tg_cfg = ch_data["telegram"]["config"]
@@ -779,6 +909,22 @@ def delete_feed_group(group_name: str):
     groups = [g for g in groups if g.get("name") != group_name]
     _save_feed_groups(groups)
     return {"ok": True, "groups": groups}
+
+
+@app.post("/api/feed-discover")
+async def discover_feeds_api(request: Request):
+    """纯程序化信源发现：搜索引擎 + RSS 自动发现 + feedparser 验证"""
+    body = await request.json()
+    input_text = body.get("keyword", "").strip()
+    if not input_text:
+        return JSONResponse({"error": "请输入关键词或网站 URL"}, status_code=400)
+
+    try:
+        result = await fd.discover_feeds(input_text)
+        return result
+    except Exception as e:
+        logger.error(f"feed-discover error: {e}")
+        return JSONResponse({"error": f"发现失败: {str(e)}"}, status_code=500)
 
 
 @app.post("/api/filter-config/save")
@@ -1010,7 +1156,13 @@ async def humanize_text(payload: dict = Body(...)):
 
 
 async def run_pipeline_task(run_id: str, feeds: list):
-    """后台完整五步链路执行，嵌入中途取消检测和完整异常捕获防护"""
+    """后台完整五步链路执行，嵌入互斥锁 + 取消检测 + 异常捕获"""
+    global _pipeline_running
+    if _pipeline_running:
+        logger.warning(f"Run {run_id}: 上一轮尚未结束，跳过本次执行")
+        database.update_run(run_id, status="skipped")
+        return
+    _pipeline_running = True
     try:
         if run_id in CANCELLED_RUNS:
             logger.info(f"Run {run_id} 在开始前已被取消，中途退出")
@@ -1065,6 +1217,7 @@ async def run_pipeline_task(run_id: str, feeds: list):
         logger.error(f"Run {run_id} 后台处理发生异常: {e}", exc_info=True)
         database.update_run(run_id, status="failed")
     finally:
+        _pipeline_running = False
         current_run = database.get_run(run_id)
         if current_run and current_run.get("status") == "running":
             database.update_run(run_id, status="failed")
@@ -1074,6 +1227,12 @@ async def run_pipeline_task(run_id: str, feeds: list):
 @app.post("/run")
 def start_run(background_tasks: BackgroundTasks):
     """启动一次爬取与 AI 处理流程（异步后台执行），立刻返回 run_id"""
+    global _pipeline_running
+    if _pipeline_running:
+        return JSONResponse(
+            status_code=409,
+            content={"detail": "上一轮尚未结束，请等待完成后再启动", "status": "busy"},
+        )
     run_id = f"run_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
     feeds = config.get_feeds()
     enabled_feeds = [f for f in feeds if f.get("enabled", True) is not False]
@@ -1093,3 +1252,193 @@ def get_run_status(run_id: str):
     res = dict(run_info)
     res["run_id"] = res["id"]
     return res
+
+
+@app.post("/api/run/{run_id}/cancel")
+@app.post("/api/cancel/{run_id}")
+def cancel_run(run_id: str):
+    """取消正在运行的任务（在下一个检查点生效）"""
+    run_info = database.get_run(run_id)
+    if not run_info:
+        raise HTTPException(status_code=404, detail="Run not found")
+    if run_info.get("status") != "running":
+        return {"run_id": run_id, "status": run_info["status"], "message": "任务已结束，无需取消"}
+    CANCELLED_RUNS.add(run_id)
+    logger.info(f"Run {run_id} 已请求取消")
+    return {"run_id": run_id, "status": "cancelling"}
+
+
+# ══════════════════════════════════════════════════════════
+#  调度配置 API
+# ══════════════════════════════════════════════════════════
+
+@app.get("/config/scheduler")
+def get_scheduler_config():
+    """返回当前调度配置 + 下次执行时间戳 + 服务器时间"""
+    cfg = _load_scheduler_config()
+    next_run_ts = 0
+    # 从 APScheduler 获取下次触发时间
+    for job in scheduler.get_jobs():
+        if job.id.startswith("auto_run_"):
+            next_fire = job.next_run_time
+            if next_fire:
+                ts = next_fire.timestamp()
+                if next_run_ts == 0 or ts < next_run_ts:
+                    next_run_ts = ts
+    return {
+        "mode": cfg.get("mode", "absolute"),
+        "absolute_times": cfg.get("absolute_times", []),
+        "interval_seconds": cfg.get("interval_seconds", 7200),
+        "enabled": cfg.get("enabled", False),
+        "next_run_timestamp": next_run_ts,
+        "server_time": datetime.now(timezone.utc).timestamp(),
+    }
+
+
+@app.post("/config/scheduler")
+def save_scheduler_config(payload: dict = Body(...)):
+    """保存调度配置，即时生效（重建 APScheduler job）"""
+    mode = payload.get("mode", "absolute")
+    if mode not in ("absolute", "relative"):
+        raise HTTPException(status_code=400, detail="mode 必须为 absolute 或 relative")
+
+    absolute_times = payload.get("absolute_times", [])
+    # 校验格式
+    for t in absolute_times:
+        parts = t.strip().split(":")
+        if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
+            raise HTTPException(status_code=400, detail=f"时间格式错误: {t}，应为 HH:MM")
+
+    interval_seconds = int(payload.get("interval_seconds", 7200))
+    if interval_seconds < 60:
+        raise HTTPException(status_code=400, detail="间隔秒数不能小于 60")
+
+    enabled = bool(payload.get("enabled", False))
+    cfg = {
+        "mode": mode,
+        "absolute_times": absolute_times,
+        "interval_seconds": interval_seconds,
+        "enabled": enabled,
+    }
+    _save_scheduler_config(cfg)
+    _rebuild_scheduler_jobs(cfg)
+
+    # 计算下次运行时间返回给前端
+    next_run_ts = 0
+    for job in scheduler.get_jobs():
+        if job.id.startswith("auto_run_"):
+            next_fire = job.next_run_time
+            if next_fire:
+                ts = next_fire.timestamp()
+                if next_run_ts == 0 or ts < next_run_ts:
+                    next_run_ts = ts
+
+    logger.info(f"调度配置已更新: mode={mode}, enabled={enabled}, next_run={next_run_ts}")
+    return {
+        "mode": mode,
+        "absolute_times": absolute_times,
+        "interval_seconds": interval_seconds,
+        "enabled": enabled,
+        "next_run_timestamp": next_run_ts,
+        "server_time": datetime.now(timezone.utc).timestamp(),
+    }
+
+
+# ══════════════════════════════════════════════════════════
+#  试运行 API
+# ══════════════════════════════════════════════════════════
+
+@app.post("/run/dry-run")
+async def dry_run(background_tasks: BackgroundTasks):
+    """试运行：走完整 pipeline 但跳过推送"""
+    global _pipeline_running
+    if _pipeline_running:
+        return JSONResponse(status_code=409, content={"detail": "上一轮尚未结束"})
+
+    feeds = config.get_feeds()
+    enabled_feeds = [f for f in feeds if f.get("enabled", True) is not False]
+
+    try:
+        # 第一步：爬取
+        fetch_result = await scraper.fetch_all_sources(enabled_feeds)
+        raw_articles = fetch_result.get("articles", [])
+
+        if not raw_articles:
+            return {"report_content": None, "message": "本时段未获取到符合条件的资讯"}
+
+        # 第二步：AI 筛选（使用当前筛选偏好）
+        run_id = f"dry_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        filtered_articles = await ai_filter.run_ai_filter(raw_articles, run_id)
+
+        if not filtered_articles:
+            return {"report_content": None, "message": "AI 筛选后无符合条件的文章"}
+
+        # 构建预览内容（与前端 renderPreviewReport 格式兼容）
+        sorted_arts = sorted(filtered_articles, key=lambda a: 0 if a.get("tier") == "T1" else 1)
+        lines = []
+        for art in sorted_arts:
+            tier = art.get("tier", "T2")
+            title = art.get("title", "")
+            summary = art.get("summary", "")
+            source = art.get("source_name", "")
+            url = art.get("url", "")
+            lines.append(f"【{tier}】{title}\n  来源: {source} | 摘要: {summary}\n  链接: {url}")
+        report = "\n\n".join(lines)
+
+        return {"report_content": report, "is_dry_run": True, "filtered_count": len(filtered_articles)}
+
+    except Exception as e:
+        logger.error(f"试运行失败: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"试运行失败: {str(e)}")
+
+
+@app.post("/run/dry-run/custom")
+async def dry_run_custom(interest_focus: str = "", exclude_topics: str = "", background_tasks: BackgroundTasks = None):
+    """自定义偏好试运行：覆盖 interest_focus / exclude_topics"""
+    global _pipeline_running
+    if _pipeline_running:
+        return JSONResponse(status_code=409, content={"detail": "上一轮尚未结束"})
+
+    feeds = config.get_feeds()
+    enabled_feeds = [f for f in feeds if f.get("enabled", True) is not False]
+
+    # 读取当前筛选配置，覆盖指定字段
+    filter_cfg = config.get_filter_config()
+    if interest_focus:
+        filter_cfg["interest_focus"] = interest_focus
+    if exclude_topics:
+        raw = [x.strip() for x in exclude_topics.split(",") if x.strip()]
+        filter_cfg["exclude_rules"] = raw
+        filter_cfg["exclude_topics"] = raw
+
+    try:
+        fetch_result = await scraper.fetch_all_sources(enabled_feeds)
+        raw_articles = fetch_result.get("articles", [])
+
+        if not raw_articles:
+            return {"report_content": None, "message": "本时段未获取到符合条件的资讯"}
+
+        run_id = f"dry_custom_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        filtered_articles = await ai_filter.run_ai_filter(
+            raw_articles, run_id, override_filter_cfg=filter_cfg
+        )
+
+        if not filtered_articles:
+            return {"report_content": None, "message": "AI 筛选后无符合条件的文章"}
+
+        sorted_arts = sorted(filtered_articles, key=lambda a: 0 if a.get("tier") == "T1" else 1)
+        lines = []
+        for art in sorted_arts:
+            tier = art.get("tier", "T2")
+            title = art.get("title", "")
+            summary = art.get("summary", "")
+            source = art.get("source_name", "")
+            url = art.get("url", "")
+            lines.append(f"【{tier}】{title}\n  来源: {source} | 摘要: {summary}\n  链接: {url}")
+        report = "\n\n".join(lines)
+
+        return {"report_content": report, "is_dry_run": True, "filtered_count": len(filtered_articles)}
+
+    except Exception as e:
+        logger.error(f"自定义偏好试运行失败: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"试运行失败: {str(e)}")

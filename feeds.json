@@ -2,210 +2,210 @@
   {
     "name": "OpenAI",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "OpenAI 官方博客 — GPT、DALL-E 及 AI 研究",
     "url": "https://openai.com/news/rss"
   },
   {
     "name": "Google AI Blog",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "Google AI 博客 — Gemini、DeepMind 及 AI 研究",
     "url": "https://blog.google/technology/ai/rss/"
   },
   {
     "name": "Hugging Face Blog",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "Hugging Face 博客 — 开源 ML 与 AI 模型",
     "url": "https://huggingface.co/blog/feed.xml"
   },
   {
     "name": "arXiv cs.AI",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "arXiv 人工智能论文 — 每日更新",
     "url": "http://arxiv.org/rss/cs.AI"
   },
   {
     "name": "Meta AI Newsroom",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "Meta AI 新闻室 — LLaMA、FAIR 研究与 AI 动态",
     "url": "https://about.fb.com/news/feed/"
   },
   {
     "name": "TechCrunch AI",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "TechCrunch AI 分类 — 创业与行业新闻",
     "url": "https://techcrunch.com/category/artificial-intelligence/feed/"
   },
   {
     "name": "The Verge AI",
     "type": "atom",
-    "enabled": false,
+    "enabled": true,
     "description": "The Verge AI 板块 — 消费科技与 AI 报道",
     "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
   },
   {
     "name": "AWS ML Blog",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "AWS 机器学习博客 — 云端 AI/ML 服务与教程",
     "url": "https://aws.amazon.com/blogs/machine-learning/feed/"
   },
   {
     "name": "NVIDIA Blog",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "NVIDIA 博客 — GPU 计算、AI 硬件与研究",
     "url": "https://blogs.nvidia.com/feed/"
   },
   {
     "name": "VentureBeat AI",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "VentureBeat AI — 企业级 AI 与行业分析",
     "url": "https://venturebeat.com/category/ai/feed/"
   },
   {
     "name": "MIT Technology Review",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "MIT Technology Review — AI 研究与科技政策",
     "url": "https://www.technologyreview.com/feed/"
   },
   {
     "name": "AI News",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "AI News — 企业 AI、监管与行业趋势",
     "url": "https://artificialintelligence-news.com/feed/"
   },
   {
     "name": "BAIR Berkeley",
     "type": "atom",
-    "enabled": false,
+    "enabled": true,
     "description": "Berkeley AI Research 博客 — 前沿 AI 研究",
     "url": "https://bair.berkeley.edu/blog/feed.xml"
   },
   {
     "name": "ScienceDaily AI",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "ScienceDaily AI — 学术 AI 研究发现",
     "url": "https://www.sciencedaily.com/rss/computers_math/artificial_intelligence.xml"
   },
   {
     "name": "Ars Technica Tech",
     "type": "rss",
-    "enabled": false,
+    "enabled": true,
     "description": "Ars Technica — 科技行业、AI 安全与政策",
     "url": "https://feeds.arstechnica.com/arstechnica/technology-lab"
   },
   {
     "name": "Variety",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Variety — 娱乐产业新闻、影视与音乐",
     "url": "https://variety.com/feed/"
   },
   {
     "name": "Billboard",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Billboard — 音乐排行榜、新闻与艺人动态",
     "url": "https://www.billboard.com/feed/"
   },
   {
     "name": "Hollywood Reporter",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Hollywood Reporter — 影视与娱乐产业",
     "url": "https://www.hollywoodreporter.com/feed/"
   },
   {
     "name": "Deadline",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Deadline — 好莱坞娱乐突发新闻",
     "url": "https://deadline.com/feed/"
   },
   {
     "name": "Page Six",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Page Six — 名人八卦与娱乐新闻",
     "url": "https://pagesix.com/feed/"
   },
   {
     "name": "Rolling Stone",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Rolling Stone 音乐 — 音乐新闻与评论",
     "url": "https://www.rollingstone.com/music/music-news/feed/"
   },
   {
     "name": "Us Weekly",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Us Weekly — 名人新闻与娱乐",
     "url": "https://www.usmagazine.com/feed/"
   },
   {
     "name": "Perez Hilton",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Perez Hilton — 名人八卦博客",
     "url": "https://perezhilton.com/feed/"
   },
   {
     "name": "E! Online",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "E! Online — 娱乐与名人新闻",
     "url": "https://www.eonline.com/feed"
   },
   {
     "name": "NME",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "NME — 音乐新闻、评论与专访",
     "url": "https://www.nme.com/feed"
   },
   {
     "name": "Stereogum",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Stereogum — 独立音乐新闻与评论",
     "url": "https://www.stereogum.com/feed/"
   },
   {
     "name": "Consequence",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Consequence — 音乐、影视与电视报道",
     "url": "https://consequence.net/feed/"
   },
   {
     "name": "SPIN",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "SPIN 杂志 — 音乐新闻与专题",
     "url": "https://www.spin.com/feed/"
   },
   {
     "name": "BuzzFeed Entertainment",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "BuzzFeed 娱乐 — 流行文化与名人新闻",
     "url": "https://www.buzzfeed.com/entertainment.xml"
   },
   {
     "name": "IndieWire",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "IndieWire — 独立影视与行业新闻",
     "url": "https://www.indiewire.com/feed/"
   }

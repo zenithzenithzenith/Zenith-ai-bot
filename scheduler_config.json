@@ -1,0 +1,9 @@
+{
+  "mode": "absolute",
+  "absolute_times": [
+    "09:00",
+    "21:00"
+  ],
+  "interval_seconds": 7200,
+  "enabled": true
+}

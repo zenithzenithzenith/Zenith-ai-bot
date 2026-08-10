@@ -58,6 +58,10 @@ def get_filter_config() -> dict:
         "time_range_hours": time_range_hours,
         "exclude_rules": exclude_rules,
         "http_proxy": http_proxy,
+        "t1_min": data.get("t1_min"),
+        "t1_max": data.get("t1_max"),
+        "t2_min": data.get("t2_min"),
+        "t2_max": data.get("t2_max"),
     }
 
 

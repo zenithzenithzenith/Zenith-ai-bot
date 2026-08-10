@@ -1180,8 +1180,8 @@
       codes.forEach(c => {
         const tr = document.createElement('tr');
         const tc = document.createElement('td'); tc.innerText = c.code || c;
-        const ts = document.createElement('td'); ts.innerHTML = (c.used || false) ? '已使用' : '未使用';
-        const tu = document.createElement('td'); tu.innerText = c.user || '-';
+        const ts = document.createElement('td'); ts.innerHTML = (c.is_used === 1 || c.is_used === true) ? '<span style="color:#f87171">已使用</span>' : '<span style="color:#34d399">未使用</span>';
+        const tu = document.createElement('td'); tu.innerText = c.used_by || '-';
         const ta = document.createElement('td');
         const btn = document.createElement('button');
         btn.className = 'copy-btn'; btn.innerText = '复制';

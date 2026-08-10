@@ -7,5 +7,12 @@
   "interest_focus": "",
   "custom_t1_rule": "",
   "custom_t2_rule": "",
-  "allow_no_time_articles": false
+  "allow_no_time_articles": false,
+  "test": true,
+  "exclude_topics": "广告",
+  "max_article_age_hours": 24,
+  "t1_min": 5,
+  "t1_max": 20,
+  "t2_min": 10,
+  "t2_max": 50
 }

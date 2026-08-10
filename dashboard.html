@@ -534,10 +534,6 @@
     #panel-aigcDedup #dedup-run-btn { background: #1B6FFF !important; color: #FFF !important; }
     #panel-aigcDedup #dedup-run-btn:hover { background: #1556D6 !important; color: #FFF !important; }
 
-    /* 日志"跳到最新" */
-    #panel-logs #btn-scroll-bottom { background: #FFFFFF !important; color: #334155 !important; border-color: rgba(203,213,225,0.8) !important; }
-    #panel-logs #btn-scroll-bottom:hover { background: #F1F5F9 !important; color: #0F172A !important; border-color: #94A3B8 !important; box-shadow: 0 10px 25px rgba(0,0,0,0.12) !important; }
-
     /* 系统设置"保存Token" */
     #panel-settings #btn-save-token { background: #1B6FFF !important; color: #FFF !important; }
     #panel-settings #btn-save-token:hover { background: #1556D6 !important; color: #FFF !important; }
@@ -2272,6 +2268,26 @@
     /* ── 日志过滤按钮 ── */
     .log-filter-btn:hover { transform: none !important; }
 
+    /* 日志面板：不用杀手规则，仅对非筛选按钮做重置 */
+    #panel-logs button:not(.log-filter-btn):not([class*="bg-"]):hover {
+      background: transparent !important;
+      color: inherit !important;
+      border-color: inherit !important;
+    }
+    /* 日志筛选按钮 hover 统一管理 */
+    #panel-logs .log-filter-btn:hover {
+      background: rgba(27,111,255,0.20) !important;
+      border-color: rgba(27,111,255,0.50) !important;
+      color: #f1f5f9 !important;
+      transform: none !important;
+    }
+    /* 激活态筛选按钮 hover 变深 */
+    #panel-logs .log-filter-btn.bg-brand-600:hover {
+      background: #1556D6 !important;
+      border-color: #1556D6 !important;
+      color: #ffffff !important;
+    }
+
     /* ── 刷新图标 hover 旋转 ── */
     [onclick*="spinRefreshIcon"]:hover svg,
     [onclick*="refresh"]:hover svg {
@@ -2297,18 +2313,81 @@
       border-color: inherit !important;
       text-decoration: none !important;
     }
-    /* 各面板内非操作栏按钮 */
+    /* 各面板内非操作栏按钮 — 排除有明确 hover 意图的按钮 */
     #panel-history button:hover,
-    #panel-feeds button:hover,
     #panel-filter button:hover,
     #panel-preview button:hover,
-    #panel-tweet button:hover,
     #panel-aigcDedup button:hover,
-    #panel-logs button:hover,
     #panel-settings button:hover {
       background: transparent !important;
       color: inherit !important;
       border-color: inherit !important;
+    }
+    /* 信源管理面板：只杀无色按钮，保留所有有色按钮 */
+    #panel-feeds button:not([class*="bg-"]):hover {
+      background: transparent !important;
+      color: inherit !important;
+      border-color: inherit !important;
+    }
+    /* 写推文面板：只杀无色按钮 */
+    #panel-tweet button:not([class*="bg-"]):hover {
+      background: transparent !important;
+      color: inherit !important;
+      border-color: inherit !important;
+    }
+
+    /* ── 有色按钮 hover 变深而非消失 ── */
+    /* 工具栏按钮（AI 提示词 / 发现信源 / 信源组）hover 变深 */
+    #panel-feeds #btn-ai-prompt:hover,
+    #panel-feeds #btn-feed-discover:hover,
+    #panel-feeds #btn-toggle-feed-group:hover {
+      background: var(--border-default) !important;
+      border-color: var(--border-default) !important;
+      color: var(--text-primary) !important;
+    }
+    /* 蓝色按钮（复制 LLM 提示词 / 发现 / 储存）hover 变深蓝 */
+    #panel-feeds button[onclick="copyAIPrompt('chat')"]:hover,
+    #panel-feeds button[onclick="discoverFeeds()"]:hover,
+    #panel-feeds button[onclick="saveFeedGroup()"]:hover {
+      background: #1556D6 !important;
+      color: #FFF !important;
+    }
+    /* emerald 色按钮（复制 Agent 提示词 / 添加选中信源）hover 变深绿 */
+    #panel-feeds button[onclick="copyAIPrompt('agent')"]:hover,
+    #panel-feeds button[onclick="addDiscoveredFeeds()"]:hover {
+      background: #047857 !important;
+      color: #FFF !important;
+    }
+    /* 写推文保存路径 hover 变深蓝 */
+    #panel-tweet button[onclick="saveSkillFolderPath()"]:hover {
+      background: #2563EB !important;
+      color: #FFF !important;
+      border-color: #2563EB !important;
+    }
+
+    /* ── 报告预览卡片 hover 1.01 微放大 300ms ── */
+    .preview-report-card {
+      transition: transform 300ms ease, box-shadow 300ms ease, border-color 300ms ease !important;
+      cursor: default;
+    }
+    .preview-report-card:hover {
+      transform: scale(1.01) !important;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.12) !important;
+    }
+
+    /* ── 报告预览滚动容器样式 ── */
+    #preview-scroll-container {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(27,111,255,0.2) transparent;
+    }
+    #preview-scroll-container::-webkit-scrollbar { width: 6px; }
+    #preview-scroll-container::-webkit-scrollbar-track { background: transparent; }
+    #preview-scroll-container::-webkit-scrollbar-thumb {
+      background: rgba(27,111,255,0.25);
+      border-radius: 8px;
+    }
+    #preview-scroll-container::-webkit-scrollbar-thumb:hover {
+      background: rgba(27,111,255,0.45);
     }
 
     /* ═══════════════════════════════════════════════════════════
@@ -3417,15 +3496,12 @@
                 <i data-lucide="play" class="w-4 h-4"></i>
                 立即运行
               </button>
-              <button id="cancel-run-btn" onclick="cancelCurrentRun()" class="hidden px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white rounded text-xs font-semibold btn-press transition-all">
-                ⛔ 取消
+              <button onclick="fetchStatus(); spinRefreshIcon(document.getElementById('overview-refresh-spinner'));" class="ov-refresh-btn" title="刷新状态">
+                <i data-lucide="refresh-cw" class="w-4 h-4" id="overview-refresh-spinner"></i>
               </button>
               <button id="dry-run-btn" onclick="triggerDryRun()" class="flex-1 flex items-center justify-center gap-2">
                 <i data-lucide="eye" class="w-4 h-4"></i>
                 试运行
-              </button>
-              <button onclick="fetchStatus(); spinRefreshIcon(document.getElementById('overview-refresh-spinner'));" class="ov-refresh-btn" title="刷新状态">
-                <i data-lucide="refresh-cw" class="w-4 h-4" id="overview-refresh-spinner"></i>
               </button>
             </div>
           </div>
@@ -3579,6 +3655,83 @@
             <p class="text-xs text-slate-400">配置爬虫抓取的权威极客渠道，自动热加载生效</p>
           </div>
           <div class="flex items-center gap-2">
+            <!-- AI 提示词工具 -->
+            <div class="relative" id="ai-prompt-wrapper">
+              <button id="btn-ai-prompt" onclick="toggleAIPromptPanel()" class="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--bg-overlay)] hover:bg-[var(--border-default)] text-[var(--text-primary)] rounded font-semibold transition-all text-xs border border-[var(--border-default)]">
+                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                AI 提示词
+              </button>
+              <div id="ai-prompt-panel" class="hidden absolute right-0 top-full mt-2 w-96 bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl shadow-xl shadow-blue-900/8 z-50 overflow-hidden" style="animation: feedGroupSlideIn 320ms cubic-bezier(0.16,1,0.3,1) both;">
+                <!-- 领域输入 -->
+                <div class="p-3 border-b border-[var(--border-subtle)]">
+                  <label class="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5 block font-semibold">填入你想搜索的领域</label>
+                  <div class="flex gap-1.5">
+                    <input type="text" id="ai-prompt-domain" placeholder="如：汽车、游戏、财经…" class="flex-1 bg-[var(--bg-overlay)] border border-[var(--border-default)] rounded px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] transition-all placeholder:text-slate-400">
+                  </div>
+                </div>
+                <!-- Tab 切换 -->
+                <div class="flex border-b border-[var(--border-subtle)]">
+                  <button onclick="switchAIPromptTab('chat')" id="ai-prompt-tab-chat" class="flex-1 px-3 py-2 text-xs font-semibold transition-colors border-b-2 border-[var(--accent-blue)] text-[var(--accent-blue)]">LLM 客户端</button>
+                  <button onclick="switchAIPromptTab('agent')" id="ai-prompt-tab-agent" class="flex-1 px-3 py-2 text-xs font-semibold transition-colors border-b-2 border-transparent text-slate-400 hover:text-slate-300">Agent 操控</button>
+                </div>
+                <!-- Chat 提示词内容 -->
+                <div id="ai-prompt-chat" class="max-h-72 overflow-y-auto">
+                  <div class="p-3">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">复制此提示词到 Gemini / ChatGPT / Claude 等</span>
+                    </div>
+                    <pre id="ai-prompt-chat-text" class="bg-[var(--bg-overlay)] border border-[var(--border-default)] rounded-lg p-3 text-[11px] text-slate-300 whitespace-pre-wrap break-all leading-relaxed select-all font-mono"></pre>
+                    <button onclick="copyAIPrompt('chat')" class="w-full mt-2 px-3 py-1.5 bg-[#1B6FFF] hover:bg-[#3D8BFF] text-white rounded text-xs font-semibold transition-colors flex items-center justify-center gap-1.5">
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                      复制提示词
+                    </button>
+                    <p class="text-[10px] text-slate-500 mt-2 leading-relaxed">将 AI 返回的结果逐条手动添加到信源管理。格式：信源名称 + URL + 描述</p>
+                  </div>
+                </div>
+                <!-- Agent 提示词内容 -->
+                <div id="ai-prompt-agent" class="hidden max-h-72 overflow-y-auto">
+                  <div class="p-3">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">复制此提示词到 Codex / Operator 等 Agent 工具</span>
+                    </div>
+                    <pre id="ai-prompt-agent-text" class="bg-[var(--bg-overlay)] border border-[var(--border-default)] rounded-lg p-3 text-[11px] text-slate-300 whitespace-pre-wrap break-all leading-relaxed select-all font-mono"></pre>
+                    <button onclick="copyAIPrompt('agent')" class="w-full mt-2 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-semibold transition-colors flex items-center justify-center gap-1.5">
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                      复制提示词
+                    </button>
+                    <p class="text-[10px] text-slate-500 mt-2 leading-relaxed">Agent 会自动操控浏览器，像真人一样点击按钮、填入字段来添加信源</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- 信源快捷发现 -->
+            <div class="relative" id="feed-discover-wrapper">
+              <button id="btn-feed-discover" onclick="toggleFeedDiscoverPanel()" class="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--bg-overlay)] hover:bg-[var(--border-default)] text-[var(--text-primary)] rounded font-semibold transition-all text-xs border border-[var(--border-default)]">
+                <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                发现信源
+              </button>
+              <div id="feed-discover-panel" class="hidden absolute right-0 top-full mt-2 w-80 bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-xl shadow-xl shadow-blue-900/8 z-50 overflow-hidden" style="animation: feedGroupSlideIn 320ms cubic-bezier(0.16,1,0.3,1) both;">
+                <!-- 输入区 -->
+                <div class="p-3 border-b border-[var(--border-subtle)]">
+                  <label class="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5 block font-semibold">输入关键词或网站 URL</label>
+                  <div class="flex gap-1.5">
+                    <input type="text" id="feed-discover-input" placeholder="如：游戏、AI、ign.com…" class="flex-1 bg-[var(--bg-overlay)] border border-[var(--border-default)] rounded px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-blue)] transition-all placeholder:text-slate-400" onkeydown="if(event.key==='Enter')discoverFeeds()">
+                    <button onclick="discoverFeeds()" id="btn-discover-go" class="px-3 py-1.5 bg-[#1B6FFF] hover:bg-[#3D8BFF] text-white rounded text-xs font-semibold transition-colors shrink-0">发现</button>
+                  </div>
+                  <p class="text-[10px] text-slate-500 mt-1">关键词搜索需安装 duckduckgo-search；URL 直发现无需额外依赖</p>
+                </div>
+                <!-- 结果列表 -->
+                <div id="feed-discover-results" class="max-h-60 overflow-y-auto">
+                  <div class="text-center py-6 text-slate-400 text-xs">输入关键词或 URL 开始发现</div>
+                </div>
+                <!-- 底部操作 -->
+                <div id="feed-discover-actions" class="hidden p-3 border-t border-[var(--border-subtle)]">
+                  <button onclick="addDiscoveredFeeds()" id="btn-add-discovered" class="w-full px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-semibold transition-colors">
+                    添加选中信源到信源列表
+                  </button>
+                </div>
+              </div>
+            </div>
             <!-- 信源组下拉 -->
             <div class="relative" id="feed-group-dropdown-wrapper">
               <button id="btn-toggle-feed-group" onclick="toggleFeedGroupDropdown()" class="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--bg-overlay)] hover:bg-[var(--border-default)] text-[var(--text-primary)] rounded font-semibold transition-all text-xs border border-[var(--border-default)]">
@@ -3704,6 +3857,52 @@
               <span class="text-[11px] text-slate-500 block">补充微调大模型对次等速报级 (T2) 判断标准的额外规则（留空则只用默认 T2）。</span>
             </div>
           </form>
+        </div>
+
+        <!-- 篇数限制 -->
+        <div class="bg-surface border border-default rounded-lg px-6 py-5 space-y-4">
+          <div class="flex items-center gap-2 border-b border-subtle pb-3">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 text-blue-400"></i>
+            <h3 class="text-sm font-semibold text-slate-200">篇数限制 (ARTICLE_LIMITS)</h3>
+          </div>
+
+          <div class="flex items-center gap-4 flex-wrap">
+            <span class="text-xs text-slate-300 font-semibold w-20 shrink-0">T1 硬核核心</span>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-500">建议至少</span>
+              <input id="filter-form-t1-min" type="number" min="0" max="200" step="1"
+                placeholder="不限"
+                class="w-16 px-2 py-1 rounded-md border border-default bg-elevated text-xs font-mono text-slate-200 text-center focus:outline-none focus:border-[var(--accent-blue)]">
+              <span class="text-[11px] text-slate-500">篇</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-500">最多</span>
+              <input id="filter-form-t1-max" type="number" min="1" max="500" step="1"
+                placeholder="不限"
+                class="w-16 px-2 py-1 rounded-md border border-default bg-elevated text-xs font-mono text-slate-200 text-center focus:outline-none focus:border-[var(--accent-blue)]">
+              <span class="text-[11px] text-slate-500">篇</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-4 flex-wrap">
+            <span class="text-xs text-slate-300 font-semibold w-20 shrink-0">T2 次等速报</span>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-500">建议至少</span>
+              <input id="filter-form-t2-min" type="number" min="0" max="500" step="1"
+                placeholder="不限"
+                class="w-16 px-2 py-1 rounded-md border border-default bg-elevated text-xs font-mono text-slate-200 text-center focus:outline-none focus:border-[var(--accent-blue)]">
+              <span class="text-[11px] text-slate-500">篇</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-500">最多</span>
+              <input id="filter-form-t2-max" type="number" min="1" max="1000" step="1"
+                placeholder="不限"
+                class="w-16 px-2 py-1 rounded-md border border-default bg-elevated text-xs font-mono text-slate-200 text-center focus:outline-none focus:border-[var(--accent-blue)]">
+              <span class="text-[11px] text-slate-500">篇</span>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-500">建议下限：不足时仍正常推送，仅在日志中提醒 · 最多上限：超出则截断保留前 N 篇 · 留空 = 不限制</p>
         </div>
 
         <!-- 时间范围控制 -->
@@ -4048,10 +4247,13 @@
           </button>
         </div>
 
-        <!-- Rendered Markdown Body -->
-        <article id="preview-md-body" class="markdown-body hidden bg-surface border border-default p-6 rounded-lg leading-relaxed text-slate-300 max-w-full mx-auto shadow-lg">
-          <!-- Populated by JavaScript and marked.js -->
-        </article>
+        <!-- 报告预览滚动容器 -->
+        <div id="preview-scroll-container" class="overflow-y-auto" style="max-height: 72vh;">
+          <!-- Rendered Markdown Body -->
+          <article id="preview-md-body" class="markdown-body hidden bg-surface border border-default p-6 rounded-lg leading-relaxed text-slate-300 max-w-full mx-auto shadow-lg">
+            <!-- Populated by JavaScript and marked.js -->
+          </article>
+        </div>
       </section>
 
       <!-- ==================== PANEL 6: LOGS ==================== -->
@@ -4108,10 +4310,6 @@
           <div id="log-console" class="font-mono text-xs leading-5 space-y-0.5 h-[500px] overflow-y-auto pr-2 scroll-smooth">
             <!-- Loaded dynamically by Javascript -->
           </div>
-          <!-- ↓ 跳到最新 浮动按钮 -->
-          <button id="btn-scroll-bottom" onclick="scrollLogToBottom()" class="absolute right-6 top-6 bg-white hover:bg-white text-slate-700 hover:text-slate-900 px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 shadow-lg border border-slate-200/80 hover:shadow-xl hover:border-slate-300 transition-all opacity-0 pointer-events-none z-10">
-            <span>↓ 跳到最新</span>
-          </button>
         </div>
 
         <!-- Sticky stats footer -->
@@ -5370,9 +5568,7 @@
       let lastKnownRunId = null;
       // 先记录当前最新的 run_id，防止拿到旧结果
       try {
-        const prevResp = await fetch(`${API_BASE}/history?limit=1`, {
-          headers: authHeaders()
-        });
+        const prevResp = await authFetch(`${API_BASE}/history?limit=1`);
         const prevList = await prevResp.json();
         if (Array.isArray(prevList) && prevList.length > 0) {
           lastKnownRunId = prevList[0].run_id;
@@ -5382,9 +5578,7 @@
       while (Date.now() - start < maxWaitMs) {
         await new Promise(r => setTimeout(r, 500));  // 每500ms轮询一次
         try {
-          const resp = await fetch(`${API_BASE}/history?limit=1`, {
-            headers: authHeaders()
-          });
+          const resp = await authFetch(`${API_BASE}/history?limit=1`);
           const list = await resp.json();
           if (Array.isArray(list) && list.length > 0) {
             const latest = list[0];
@@ -5400,33 +5594,12 @@
       return null;  // 超时
     }
 
-    let currentActiveRunId = null;
-
-    async function cancelCurrentRun() {
-      if (!currentActiveRunId) {
-        showToast("暂无正在执行的任务", "warning");
-        return;
-      }
-      const cancelBtn = document.getElementById('cancel-run-btn');
-      if (cancelBtn) {
-        cancelBtn.disabled = true;
-        cancelBtn.textContent = "已取消";
-      }
-      try {
-        const res = await fetch(`${API_BASE}/api/run/${currentActiveRunId}/cancel`, { method: 'POST' });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        showToast("已发起取消请求，后台任务将在下一个检查点退出", "info");
-      } catch (err) {
-        showToast("取消失败: " + err.message, "error");
-      }
-    }
-
     async function confirmClearDedupAll() {
       if (!confirm("确认清空全部去重记录？此操作不可撤销")) {
         return;
       }
       try {
-        const res = await fetch(`${API_BASE}/api/dedup/clear`, { method: 'POST' });
+        const res = await authFetch(`${API_BASE}/api/dedup/clear`, { method: 'POST' });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         closeClearDedupModal();
@@ -5440,7 +5613,6 @@
 
     async function triggerRun() {
       const btn = document.getElementById('run-now-btn');
-      const cancelBtn = document.getElementById('cancel-run-btn');
       const spinner = document.getElementById('overview-refresh-spinner');
       const statusTextEl = document.getElementById('overview-status-text');
       const summaryEl = document.getElementById('overview-last-run-summary');
@@ -5450,17 +5622,11 @@
         btn.classList.add('opacity-50', 'pointer-events-none');
         btn.innerHTML = `<svg class="animate-spin w-4 h-4 mr-1 inline" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path></svg> 爬取中...`;
       }
-      if (cancelBtn) {
-        cancelBtn.classList.remove('hidden');
-        cancelBtn.disabled = false;
-        cancelBtn.textContent = '⛔ 取消';
-      }
       if (spinner) spinRefreshIcon(spinner);
 
       try {
         const res = await ApiService.startRun();
         const runId = res.run_id;
-        currentActiveRunId = runId;
         showToast(`⏳ 任务已启动 (${runId})，正在后台爬取与AI处理...`, 'info');
 
         const pollInterval = setInterval(async () => {
@@ -5474,13 +5640,11 @@
 
             if (st.status === 'done' || st.status === 'cancelled') {
               clearInterval(pollInterval);
-              currentActiveRunId = null;
               if (btn) {
                 btn.disabled = false;
                 btn.classList.remove('opacity-50', 'pointer-events-none');
                 btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i><span>立即运行</span>`;
               }
-              if (cancelBtn) cancelBtn.classList.add('hidden');
               if (statusTextEl) {
                 if (st.status === 'cancelled') {
                   statusTextEl.innerHTML = `⛔ 任务已被取消`;
@@ -5502,13 +5666,11 @@
 
             } else if (st.status === 'failed') {
               clearInterval(pollInterval);
-              currentActiveRunId = null;
               if (btn) {
                 btn.disabled = false;
                 btn.classList.remove('opacity-50', 'pointer-events-none');
                 btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i><span>立即运行</span>`;
               }
-              if (cancelBtn) cancelBtn.classList.add('hidden');
               if (statusTextEl) {
                 statusTextEl.innerHTML = `❌ 运行失败，请查看日志`;
                 statusTextEl.className = 'text-2xl font-bold text-red-400';
@@ -5534,9 +5696,8 @@
     async function triggerDryRun() {
       toggleLoader(true, '正在试运行分析', '并发抓取与大模型清洗中，可能需要1-2分钟，请稍候...');
       try {
-        const resp = await fetch(`${API_BASE}/run/dry-run`, {
-          method: 'POST',
-          headers: authHeaders()
+        const resp = await authFetch(`${API_BASE}/run/dry-run`, {
+          method: 'POST'
         });
         const data = await resp.json();
         if (resp.status === 409) {
@@ -5734,7 +5895,7 @@
         const listContainer = document.getElementById(`hist-articles-list-${runId}`);
         if (listContainer && listContainer.textContent.includes('无推送内容')) {
           try {
-            const res = await fetch(`${API_BASE}/api/runs/${runId}/articles`);
+            const res = await authFetch(`${API_BASE}/api/runs/${runId}/articles`);
             if (res.ok) {
               const articles = await res.json();
               if (articles && articles.length > 0) {
@@ -6074,6 +6235,12 @@
 
         cachedFilterConfig = data;
 
+        // 篇数限制
+        document.getElementById('filter-form-t1-min').value = data.t1_min || '';
+        document.getElementById('filter-form-t1-max').value = data.t1_max || '';
+        document.getElementById('filter-form-t2-min').value = data.t2_min || '';
+        document.getElementById('filter-form-t2-max').value = data.t2_max || '';
+
         document.getElementById('filter-form-interest').value = data.interest_focus || '';
         document.getElementById('filter-form-exclude').value = data.exclude_topics || '';
         document.getElementById('filter-form-t1').value = data.custom_t1_rule || '';
@@ -6103,9 +6270,8 @@
       const hours = parseInt(document.getElementById('filter-form-age-hours').value) || 24;
       const clamped = Math.min(168, Math.max(1, hours));
       try {
-        const resp = await fetch(`${API_BASE}/config/filter`, {
+        const resp = await authFetch(`${API_BASE}/api/filter-config/save`, {
           method: 'POST',
-          headers: authHeaders(),
           body: JSON.stringify({ max_article_age_hours: clamped })
         });
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -6127,8 +6293,14 @@
       const ageHours = parseInt(document.getElementById('filter-form-age-hours').value) || 24;
       const allowNoTime = document.getElementById('filter-form-allow-no-time-toggle').classList.contains('on');
 
+      // 篇数限制：空字符串 = null（不限制），有值 = int
+      const t1Min = parseInt(document.getElementById('filter-form-t1-min').value) || null;
+      const t1Max = parseInt(document.getElementById('filter-form-t1-max').value) || null;
+      const t2Min = parseInt(document.getElementById('filter-form-t2-min').value) || null;
+      const t2Max = parseInt(document.getElementById('filter-form-t2-max').value) || null;
+
       try {
-        const resp = await authFetch(`${API_BASE}/config/filter`, {
+        const resp = await authFetch(`${API_BASE}/api/filter-config/save`, {
           method: 'POST',
           body: JSON.stringify({
             interest_focus: interest,
@@ -6137,6 +6309,10 @@
             custom_t2_rule: t2,
             max_article_age_hours: ageHours,
             allow_no_time_articles: allowNoTime,
+            t1_min: t1Min,
+            t1_max: t1Max,
+            t2_min: t2Min,
+            t2_max: t2Max,
           })
         });
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -6152,8 +6328,13 @@
       const ageHours = parseInt(document.getElementById('filter-form-age-hours').value) || 24;
       const allowNoTime = document.getElementById('filter-form-allow-no-time-toggle').classList.contains('on');
 
+      const t1Min = parseInt(document.getElementById('filter-form-t1-min').value) || null;
+      const t1Max = parseInt(document.getElementById('filter-form-t1-max').value) || null;
+      const t2Min = parseInt(document.getElementById('filter-form-t2-min').value) || null;
+      const t2Max = parseInt(document.getElementById('filter-form-t2-max').value) || null;
+
       // 先将当前偏好配置异步写入后端（不阻塞试运行）
-      authFetch(`${API_BASE}/config/filter`, {
+      authFetch(`${API_BASE}/api/filter-config/save`, {
         method: 'POST',
         body: JSON.stringify({
           interest_focus: interest,
@@ -6162,6 +6343,10 @@
           custom_t2_rule: document.getElementById('filter-form-t2').value.trim(),
           max_article_age_hours: ageHours,
           allow_no_time_articles: allowNoTime,
+          t1_min: t1Min,
+          t1_max: t1Max,
+          t2_min: t2Min,
+          t2_max: t2Max,
         })
       }).catch(() => {});
 
@@ -6273,7 +6458,7 @@
           const cardBorder = isT1 ? 'border-blue-500/30 bg-blue-500/[0.02]' : 'border-slate-800 bg-overlay';
 
           html += `
-            <div class="p-4 rounded-xl border ${cardBorder} transition-all hover:border-slate-700">
+            <div class="preview-report-card p-4 rounded-xl border ${cardBorder} transition-all duration-300 hover:border-slate-700" style="transition: transform 300ms ease, box-shadow 300ms ease, border-color 300ms ease;">
               <div class="flex items-center justify-between gap-2 mb-2">
                 <div class="flex items-center gap-2">
                   <span class="text-xs px-2 py-0.5 rounded ${badgeClass}">【${art.tier || 'T2'}】</span>
@@ -6348,12 +6533,8 @@
       return text.replace(regex, `<span class="bg-yellow-500/30 text-yellow-200 border-b border-yellow-400 px-0.5">$1</span>`);
     }
 
-    function scrollLogToBottom() {
-      const logConsoleEl = document.getElementById('log-console');
-      if (logConsoleEl) {
-        logConsoleEl.scrollTop = logConsoleEl.scrollHeight;
-      }
-    }
+    let logFileExists = true;
+    let activeLogTotal = 0;
 
     async function fetchLogs() {
       if (activePanel !== 'logs') return;
@@ -6374,9 +6555,6 @@
         console.error("获取日志流失败:", err);
       }
     }
-
-    let logFileExists = true;
-    let activeLogTotal = 0;
 
     function setLogLinesLimit(count) {
       activeLogLinesCount = count;
@@ -6415,9 +6593,16 @@
 
       document.getElementById('log-footer-total').textContent = `显示 ${activeLogLines.length} / 共 ${activeLogTotal} 条`;
 
+      let latestTimestamp = '--';
+
       activeLogLines.forEach(item => {
         const rawText = typeof item === 'string' ? item : (item.text || '');
         const level = typeof item === 'object' ? item.level : 'info';
+
+        if (typeof item === 'object' && item.timestamp) {
+          const displayTime = item.timestamp.split(',')[0];
+          if (displayTime) latestTimestamp = displayTime;
+        }
 
         let colorClass = 'text-slate-300';
         if (level === 'error' || rawText.includes('ERROR') || rawText.includes('CRITICAL')) {
@@ -6432,73 +6617,13 @@
         consoleEl.appendChild(div);
       });
 
-      let latestTimestamp = '--';
-
-      filteredLines.forEach(l => {
-        const div = document.createElement('div');
-
-        if (l._isJson) {
-          const displayTime = l.timestamp ? l.timestamp.split(',')[0] : '';
-          if (displayTime) {
-            latestTimestamp = displayTime;
-          }
-
-          let levelClass = '';
-          let divExtraClass = '';
-          if (l.level === 'INFO') {
-            levelClass = 'text-sky-400 bg-sky-400/10';
-          } else if (l.level === 'WARNING' || l.level === 'WARN') {
-            levelClass = 'text-amber-400 bg-amber-400/10';
-          } else if (l.level === 'ERROR' || l.level === 'CRITICAL') {
-            levelClass = 'text-red-400 bg-red-400/10';
-            divExtraClass = 'bg-red-500/5';
-          } else if (l.level === 'DEBUG') {
-            levelClass = 'text-slate-500 bg-slate-500/10';
-          }
-
-          let msgClass = 'text-slate-100';
-          if (l.level === 'ERROR' || l.level === 'CRITICAL') {
-            msgClass = 'text-red-300';
-          } else if (l.level === 'WARNING' || l.level === 'WARN') {
-            msgClass = 'text-amber-300';
-          }
-
-          const escapedSource = escapeHtml(l.source);
-          const escapedLine = escapeHtml(String(l.line));
-          const displayedMsg = highlightText(escapeHtml(l.msg), searchVal);
-
-          div.className = `log-line flex gap-2 px-3 py-0.5 hover:bg-white/5 text-[13px] ${divExtraClass}`;
-          div.innerHTML = `
-            <span class="text-slate-500 w-[180px] shrink-0 font-mono">
-              ${displayTime}
-            </span>
-            <span class="log-level w-[72px] shrink-0 font-bold font-mono text-center rounded px-1 ${levelClass}">
-              ${l.level}
-            </span>
-            <span class="text-slate-400 w-[120px] shrink-0 font-mono truncate" title="${escapedSource}:${escapedLine}">
-              ${escapedSource}:${escapedLine}
-            </span>
-            <span class="log-msg flex-1 font-mono ${msgClass}">
-              ${displayedMsg}
-            </span>
-          `;
-        } else {
-          div.className = `log-line px-3 py-0.5 hover:bg-white/5 text-[13px] font-mono text-slate-400 whitespace-pre-wrap`;
-          div.innerHTML = highlightText(escapeHtml(l.raw), searchVal);
-        }
-
-        consoleEl.appendChild(div);
-      });
-
       if (latestTimestamp !== '--') {
         document.getElementById('log-footer-time').textContent = `最新日志时间: ${latestTimestamp}`;
       }
-
-      consoleEl.scrollTop = consoleEl.scrollHeight;
     }
 
     function applyLogSearch() {
-      applyLogProcessing();
+      fetchLogs();
     }
 
     function setLogLevelFilter(level) {
@@ -6513,7 +6638,7 @@
         activeBtn.className = 'log-filter-btn px-2.5 py-1 bg-brand-600 border-brand-600 rounded text-xs font-semibold text-slate-100 transition-all';
       }
 
-      applyLogProcessing();
+      fetchLogs();
     }
 
     function toggleLogAutoRefresh() {
@@ -7058,7 +7183,7 @@
         if (icon) icon.setAttribute('data-lucide', 'eye-off');
         if (input.value.includes('****')) {
           try {
-            const res = await fetch(`${API_BASE}/api/settings?unmask=true`);
+            const res = await authFetch(`${API_BASE}/api/settings?unmask=true`);
             if (res.ok) {
               const data = await res.json();
               if (inputId === 'settings-wx-token') input.value = data.wxpusher?.app_token || data.wx_app_token || '';
@@ -7107,9 +7232,8 @@
       const apiKey = document.getElementById('settings-api-key')?.value.trim();
 
       try {
-        const res = await fetch(`${API_BASE}/api/settings/save`, {
+        const res = await authFetch(`${API_BASE}/api/settings/save`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             llm: {
               base_url: apiBase,
@@ -7850,12 +7974,9 @@
 
       try {
         const token = getAgentToken();
-        const dedupReqHeaders = {};
-        if (token) dedupReqHeaders['X-Agent-Token'] = token;
         // 不设置 Content-Type，让浏览器自动附加 multipart/form-data boundary
-        const resp = await fetch(`${API_BASE}/aigc-dedup`, {
+        const resp = await authFetch(`${API_BASE}/aigc-dedup`, {
           method: 'POST',
-          headers: dedupReqHeaders,
           body: fd
         });
         if (stepTimer) clearTimeout(stepTimer);
@@ -7965,7 +8086,7 @@
       const tbody = document.getElementById('brief-history-rows');
       if (!tbody) return;
       try {
-        const res = await fetch(`${API_BASE}/api/runs`);
+        const res = await authFetch(`${API_BASE}/api/runs`);
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         const runs = Array.isArray(data) ? data : (data.runs || []);
@@ -8027,7 +8148,7 @@
           feeds.push(feedObj);
         });
 
-        const res = await fetch(`${API_BASE}/api/feeds/save`, {
+        const res = await authFetch(`${API_BASE}/api/feeds/save`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ feeds })
@@ -8059,6 +8180,16 @@
       if (_feedGroupDropdownOpen) {
         dropdown.classList.remove('hidden');
         if (chevron) chevron.style.transform = 'rotate(180deg)';
+        // 【新增】关闭发现面板（互斥）
+        if (typeof _feedDiscoverOpen !== 'undefined' && _feedDiscoverOpen) {
+          _feedDiscoverOpen = false;
+          document.getElementById('feed-discover-panel')?.classList.add('hidden');
+        }
+        // 【新增】关闭 AI 提示词面板（互斥）
+        if (typeof _aiPromptOpen !== 'undefined' && _aiPromptOpen) {
+          _aiPromptOpen = false;
+          document.getElementById('ai-prompt-panel')?.classList.add('hidden');
+        }
         loadFeedGroups();
       } else {
         dropdown.classList.add('hidden');
@@ -8082,7 +8213,7 @@
       const listEl = document.getElementById('feed-group-list');
       if (!listEl) return;
       try {
-        const res = await fetch(`${API_BASE}/api/feed-groups`);
+        const res = await authFetch(`${API_BASE}/api/feed-groups`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         const groups = data.groups || [];
@@ -8133,7 +8264,7 @@
       });
 
       try {
-        const res = await fetch(`${API_BASE}/api/feed-groups/save`, {
+        const res = await authFetch(`${API_BASE}/api/feed-groups/save`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, feeds })
@@ -8149,7 +8280,7 @@
 
     async function applyFeedGroup(groupName) {
       try {
-        const res = await fetch(`${API_BASE}/api/feed-groups`);
+        const res = await authFetch(`${API_BASE}/api/feed-groups`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         const group = (data.groups || []).find(g => g.name === groupName);
@@ -8188,6 +8319,15 @@
         if (dropdown) dropdown.classList.add('hidden');
         if (chevron) chevron.style.transform = '';
 
+        // 【新增】自动持久化到后端
+        try {
+          await saveFeedsConfig();
+        } catch (e) {
+          console.error('[applyFeedGroup] auto-save failed:', e);
+          showToast('信源组已应用，但自动保存失败，请手动保存', 'error');
+          return;
+        }
+
         showToast('已切换到信源组「' + groupName + '」', 'success');
       } catch (err) {
         showToast('切换信源组失败: ' + err.message, 'error');
@@ -8196,7 +8336,7 @@
 
     async function deleteFeedGroup(groupName) {
       try {
-        const res = await fetch(`${API_BASE}/api/feed-groups/${encodeURIComponent(groupName)}`, {
+        const res = await authFetch(`${API_BASE}/api/feed-groups/${encodeURIComponent(groupName)}`, {
           method: 'DELETE'
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -8207,42 +8347,330 @@
       }
     }
 
-    async function saveFilterConfig() {
-      const btn = document.getElementById('btn-save-filter');
-      if (btn) btn.disabled = true;
+    // ═══════════════════════════════════════════
+    //  AI 提示词工具 JS 函数
+    // ═══════════════════════════════════════════
 
-      try {
-        const interest = document.getElementById('filter-form-interest')?.value.trim() || '';
-        const excludeStr = document.getElementById('filter-form-exclude')?.value.trim() || '';
-        const exclude = excludeStr ? excludeStr.split(/[,，]/).map(s => s.trim()).filter(Boolean) : [];
-        const customT1 = document.getElementById('filter-form-t1')?.value.trim() || '';
-        const customT2 = document.getElementById('filter-form-t2')?.value.trim() || '';
-        const ageHours = parseInt(document.getElementById('filter-form-age-hours')?.value) || 24;
-        const allowNoTime = document.getElementById('filter-form-allow-no-time-toggle')?.classList.contains('on') || false;
+    let _aiPromptOpen = false;
+    let _aiPromptTab = 'chat'; // 'chat' | 'agent'
 
-        const payload = {
-          interest_focus: interest,
-          exclude_rules: exclude,
-          custom_t1_rule: customT1,
-          custom_t2_rule: customT2,
-          time_range_hours: ageHours,
-          allow_no_time_articles: allowNoTime
-        };
-
-        const res = await fetch(`${API_BASE}/api/filter-config/save`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-
-        showToast('✅ 已保存', 'success');
-      } catch (err) {
-        showToast('❌ 保存失败，请重试', 'error');
-      } finally {
-        if (btn) btn.disabled = false;
+    function toggleAIPromptPanel() {
+      _aiPromptOpen = !_aiPromptOpen;
+      const panel = document.getElementById('ai-prompt-panel');
+      if (_aiPromptOpen) {
+        panel.classList.remove('hidden');
+        updateAIPrompts();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        // 互斥：关闭其他下拉
+        if (typeof _feedDiscoverOpen !== 'undefined' && _feedDiscoverOpen) toggleFeedDiscoverPanel();
+        if (typeof _feedGroupDropdownOpen !== 'undefined' && _feedGroupDropdownOpen) toggleFeedGroupDropdown();
+      } else {
+        panel.classList.add('hidden');
       }
     }
+
+    // 点击外部关闭
+    document.addEventListener('click', (e) => {
+      const wrapper = document.getElementById('ai-prompt-wrapper');
+      if (wrapper && !wrapper.contains(e.target) && _aiPromptOpen) {
+        _aiPromptOpen = false;
+        document.getElementById('ai-prompt-panel').classList.add('hidden');
+      }
+    });
+
+    // 领域输入变化时实时更新提示词
+    document.addEventListener('DOMContentLoaded', () => {
+      const domainInput = document.getElementById('ai-prompt-domain');
+      if (domainInput) {
+        domainInput.addEventListener('input', () => updateAIPrompts());
+      }
+    });
+
+    function switchAIPromptTab(tab) {
+      _aiPromptTab = tab;
+      const chatTab = document.getElementById('ai-prompt-tab-chat');
+      const agentTab = document.getElementById('ai-prompt-tab-agent');
+      const chatPanel = document.getElementById('ai-prompt-chat');
+      const agentPanel = document.getElementById('ai-prompt-agent');
+      if (tab === 'chat') {
+        chatTab.classList.add('border-[var(--accent-blue)]', 'text-[var(--accent-blue)]');
+        chatTab.classList.remove('border-transparent', 'text-slate-400');
+        agentTab.classList.remove('border-[var(--accent-blue)]', 'text-[var(--accent-blue)]');
+        agentTab.classList.add('border-transparent', 'text-slate-400');
+        chatPanel.classList.remove('hidden');
+        agentPanel.classList.add('hidden');
+      } else {
+        agentTab.classList.add('border-[var(--accent-blue)]', 'text-[var(--accent-blue)]');
+        agentTab.classList.remove('border-transparent', 'text-slate-400');
+        chatTab.classList.remove('border-[var(--accent-blue)]', 'text-[var(--accent-blue)]');
+        chatTab.classList.add('border-transparent', 'text-slate-400');
+        agentPanel.classList.remove('hidden');
+        chatPanel.classList.add('hidden');
+      }
+    }
+
+    function updateAIPrompts() {
+      const domainInput = document.getElementById('ai-prompt-domain');
+      const domain = (domainInput?.value || '').trim() || '______';
+
+      const chatPrompt = `你是 RSS 信源搜索专家。请为「${domain}」领域搜索当前仍可访问、持续更新的 RSS/Atom 订阅源。
+
+要求：
+1. 时效性：只返回你现在能确认仍在线、仍有内容更新的 feed。不要推荐已停止更新或域名失效的源。
+2. 准确性：每个 URL 必须是直接可订阅的 RSS/Atom 地址（而非文章页或首页）。如果无法确认 URL 有效，请标注"未验证"。
+3. 格式：严格按下表返回，每行一个信源，用 | 分隔。不要输出其他格式。
+
+信源名称 | RSS/Atom URL | 信源描述
+---|---|---
+（示例）36氪 | https://www.36kr.com/feed | 中国科技创投媒体
+（示例）The Verge | https://www.theverge.com/rss/index.xml | 美国科技新闻媒体
+
+4. 数量：推荐 5-15 个信源，覆盖中英文权威来源。
+5. 优先级：中文用户可访问的源优先；如果是英文源，确保无需特殊网络配置即可访问。
+
+请开始搜索「${domain}」领域的 RSS 订阅源。`;
+
+      const agentPrompt = `你是一个浏览器操控 Agent。你的任务是搜索「${domain}」领域的 RSS/Atom 订阅源，并将找到的信源像真人一样逐条添加到当前页面的「信源管理」面板中。
+
+## 阶段 1：搜索信源
+1. 搜索「${domain} RSS feed 订阅」相关关键词
+2. 对每个候选网站，访问其首页查看 HTML <link> 标签中的 RSS/Atom 地址
+3. 只保留确认可访问（HTTP 200）且 feedparser 可解析的有效 feed
+4. 优先中英文权威来源，5-15 个
+
+## 阶段 2：像真人一样添加信源
+对每个验证通过的 feed，执行以下操作（模拟真人点击，不要调用 API 或代码注入）：
+
+1. 点击页面右上角的「+ 添加信源」按钮
+2. 在弹出的表单中依次填入：
+   - 信源名称：填入 feed 的 title
+   - 类型：选择 RSS 或 ATOM
+   - URL：填入验证通过的 RSS/Atom 订阅地址
+   - 信源描述：填入 feed 的 description
+3. 点击「确认」按钮提交
+4. 等待提示添加成功后，继续下一个
+
+## 阶段 3：保存
+所有信源添加完毕后，点击页面底部的「保存信源配置」按钮。
+
+## 关键约束
+- 时效性：只添加你确认当前仍在线的 feed，死链绝不添加
+- 人工感：每步操作模拟真人节奏，操作间等待 0.5-1 秒，不要瞬间批量提交
+- 去重：添加前检查信源列表中是否已存在同名或同 URL 的信源，已存在则跳过
+- 不要通过代码、API、console 直接修改数据，必须通过 UI 操作
+
+开始执行。`;
+
+      const chatEl = document.getElementById('ai-prompt-chat-text');
+      const agentEl = document.getElementById('ai-prompt-agent-text');
+      if (chatEl) chatEl.textContent = chatPrompt;
+      if (agentEl) agentEl.textContent = agentPrompt;
+    }
+
+    function copyAIPrompt(type) {
+      const id = type === 'chat' ? 'ai-prompt-chat-text' : 'ai-prompt-agent-text';
+      const el = document.getElementById(id);
+      if (!el) return;
+      navigator.clipboard.writeText(el.textContent).then(() => {
+        showToast('提示词已复制到剪贴板', 'success');
+      }).catch(() => {
+        // fallback
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('copy');
+        showToast('提示词已复制', 'success');
+      });
+    }
+
+    // ═══════════════════════════════════════════
+    //  信源快捷发现 JS 函数
+    // ═══════════════════════════════════════════
+
+    let _feedDiscoverOpen = false;
+    let _discoveredFeeds = [];
+
+    function toggleFeedDiscoverPanel() {
+      _feedDiscoverOpen = !_feedDiscoverOpen;
+      const panel = document.getElementById('feed-discover-panel');
+      if (_feedDiscoverOpen) {
+        panel.classList.remove('hidden');
+        // 互斥：关闭其他面板
+        if (typeof _feedGroupDropdownOpen !== 'undefined' && _feedGroupDropdownOpen) {
+          toggleFeedGroupDropdown();
+        }
+        if (typeof _aiPromptOpen !== 'undefined' && _aiPromptOpen) {
+          _aiPromptOpen = false;
+          document.getElementById('ai-prompt-panel')?.classList.add('hidden');
+        }
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    // 点击外部关闭发现面板
+    document.addEventListener('click', function(e) {
+      const wrapper = document.getElementById('feed-discover-wrapper');
+      if (wrapper && !wrapper.contains(e.target) && _feedDiscoverOpen) {
+        _feedDiscoverOpen = false;
+        document.getElementById('feed-discover-panel').classList.add('hidden');
+      }
+    });
+
+    async function discoverFeeds() {
+      const inputEl = document.getElementById('feed-discover-input');
+      const inputText = (inputEl?.value || '').trim();
+      if (!inputText) { showToast('请输入关键词或网站 URL', 'error'); return; }
+
+      const btn = document.getElementById('btn-discover-go');
+      const resultsEl = document.getElementById('feed-discover-results');
+      const actionsEl = document.getElementById('feed-discover-actions');
+
+      btn.disabled = true;
+      btn.textContent = '发现中…';
+      resultsEl.innerHTML = '<div class="text-center py-6 text-slate-400 text-xs"><i data-lucide="loader-2" class="w-4 h-4 animate-spin inline-block mr-1"></i>正在搜索并验证信源…</div>';
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      actionsEl.classList.add('hidden');
+
+      try {
+        const res = await authFetch(`${API_BASE}/api/feed-discover`, {
+          method: 'POST',
+          body: JSON.stringify({ keyword: inputText })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || '发现失败');
+        }
+
+        _discoveredFeeds = data.feeds || [];
+
+        if (_discoveredFeeds.length === 0) {
+          const hint = data.error
+            ? escapeHtml(data.error)
+            : '未找到可用的 RSS 信源';
+          resultsEl.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs">${hint}</div>`;
+          actionsEl.classList.add('hidden');
+          return;
+        }
+
+        // 渲染结果列表
+        resultsEl.innerHTML = _discoveredFeeds.map((feed, i) => `
+          <label class="flex items-start gap-2 px-3 py-2 hover:bg-[var(--bg-overlay)] cursor-pointer transition-colors">
+            <input type="checkbox" class="discover-feed-check mt-0.5 accent-emerald-500" data-index="${i}" checked>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-semibold text-[var(--text-primary)] truncate">${escapeHtml(feed.name)}</span>
+                <span class="text-[9px] border font-bold uppercase tracking-wider px-1 py-0.5 rounded shrink-0 border-emerald-500/40 text-emerald-400">✓ 已验证</span>
+              </div>
+              <div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(feed.url)}</div>
+              ${feed.description ? `<div class="text-[10px] text-slate-500 mt-0.5 line-clamp-2">${escapeHtml(feed.description)}</div>` : ''}
+            </div>
+          </label>
+        `).join('');
+        actionsEl.classList.remove('hidden');
+
+      } catch (e) {
+        resultsEl.innerHTML = `<div class="text-center py-6 text-red-400 text-xs">发现失败: ${escapeHtml(e.message)}</div>`;
+        actionsEl.classList.add('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '发现';
+      }
+    }
+
+    async function addDiscoveredFeeds() {
+      const checkboxes = document.querySelectorAll('.discover-feed-check:checked');
+      if (checkboxes.length === 0) { showToast('请至少选择一个信源', 'error'); return; }
+
+      // 收集选中的 feed
+      const selectedFeeds = [];
+      checkboxes.forEach(cb => {
+        const idx = parseInt(cb.dataset.index);
+        if (_discoveredFeeds[idx]) {
+          selectedFeeds.push(_discoveredFeeds[idx]);
+        }
+      });
+
+      // 获取当前已有 feeds（从 DOM 读取）
+      const existingUrls = new Set();
+      document.querySelectorAll('#feeds-list-container .feed-row-item').forEach(row => {
+        const url = row.dataset.feedUrl;
+        if (url) existingUrls.add(url.toLowerCase());
+      });
+
+      // 去重：只添加 URL 不存在的
+      const newFeeds = selectedFeeds.filter(f => !existingUrls.has(f.url?.toLowerCase()));
+
+      if (newFeeds.length === 0) {
+        showToast('选中的信源已全部存在', 'info');
+        return;
+      }
+
+      // 在 DOM 中添加新行（复用 fetchFeeds 的行结构）
+      const container = document.getElementById('feeds-list-container');
+      for (const feed of newFeeds) {
+        const row = document.createElement('div');
+        row.className = 'feed-row-item flex items-center justify-between py-2 border-b border-subtle h-14 px-2 rounded';
+        row.dataset.feedName = feed.name || '';
+        row.dataset.feedUrl = feed.url || '';
+        row.dataset.feedRoute = '';
+        row.dataset.feedDesc = feed.description || '';
+        row.dataset.feedType = feed.type || 'rss';
+
+        const typeBadge = feed.type === 'atom' ? 'border-amber-500/40 text-amber-400' : 'border-emerald-500/40 text-emerald-400';
+
+        row.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="toggle on shrink-0"></div>
+            <div class="flex items-center gap-2.5 min-w-[200px] truncate">
+              <h3 class="font-semibold text-sm text-slate-200 truncate" title="${escapeHtml(feed.name)}">${escapeHtml(feed.name)}</h3>
+              <span class="text-[9px] border font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${typeBadge}">${escapeHtml(feed.type || 'rss')}</span>
+            </div>
+          </div>
+          <span class="text-xs text-slate-400 flex-1 truncate px-4 font-normal" title="${escapeHtml(feed.description || '')}">${escapeHtml(feed.description || '暂无描述')}</span>
+          <div class="flex items-center gap-4 shrink-0">
+            <span class="text-[10px] font-mono text-slate-500 hidden md:inline truncate max-w-[200px]" title="${escapeHtml(feed.url)}">${escapeHtml(feed.url)}</span>
+            <button class="btn-delete-feed text-slate-500 hover:text-red-400 p-1.5 transition-colors" title="删除">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+
+        // 绑定 toggle 事件
+        const toggleEl = row.querySelector('.toggle');
+        if (toggleEl) {
+          toggleEl.onclick = function(e) { e.stopPropagation(); this.classList.toggle('on'); };
+        }
+
+        // 绑定删除按钮
+        const deleteBtn = row.querySelector('.btn-delete-feed');
+        if (deleteBtn) {
+          deleteBtn.onclick = function(e) { e.stopPropagation(); row.remove(); };
+        }
+
+        container.appendChild(row);
+      }
+
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+
+      // 自动保存
+      try {
+        await saveFeedsConfig();
+        showToast(`已添加 ${newFeeds.length} 个新信源`, 'success');
+      } catch (e) {
+        showToast('信源已添加到列表，请手动保存', 'error');
+      }
+
+      // 关闭发现面板
+      _feedDiscoverOpen = false;
+      document.getElementById('feed-discover-panel').classList.add('hidden');
+      _discoveredFeeds = [];
+    }
+
+
 
     async function saveWxPusherConfig() {
       const btn = document.getElementById('btn-save-wxpusher');
@@ -8263,9 +8691,8 @@
           }
         };
 
-        const res = await fetch(`${API_BASE}/api/channels-config/save`, {
+        const res = await authFetch(`${API_BASE}/api/channels-config/save`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -8283,7 +8710,7 @@
     // --- Task 2 & 3: Skill 路径 & 写文章 ---
     async function fetchSkillPath() {
       try {
-        const res = await fetch(`${API_BASE}/api/skill/path`);
+        const res = await authFetch(`${API_BASE}/api/skill/path`);
         if (!res.ok) return;
         const data = await res.json();
         
@@ -8326,9 +8753,8 @@
       }
 
       try {
-        const res = await fetch(`${API_BASE}/api/skill/path/save`, {
+        const res = await authFetch(`${API_BASE}/api/skill/path/save`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ path: path })
         });
         const data = await res.json();
@@ -8377,9 +8803,8 @@
       if (resultBody) resultBody.classList.add('hidden');
 
       try {
-        const res = await fetch(`${API_BASE}/api/skill/write`, {
+        const res = await authFetch(`${API_BASE}/api/skill/write`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             topic: topic,
             extra_instruction: instruction,
@@ -8424,7 +8849,7 @@
       if (!selectEl) return;
 
       try {
-        const res = await fetch(`${API_BASE}/api/dedup`);
+        const res = await authFetch(`${API_BASE}/api/dedup`);
         if (!res.ok) return;
         const list = await res.json();
         const records = Array.isArray(list) ? list : (list.records || []);
@@ -8476,9 +8901,8 @@
       const tabStep1 = document.getElementById('tab-step1');
 
       try {
-        const res = await fetch(`${API_BASE}/api/humanize`, {
+        const res = await authFetch(`${API_BASE}/api/humanize`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: text })
         });
 
@@ -8526,23 +8950,6 @@
       setInterval(updateClock, 1000);
 
       initSidebarState();
-
-      // Initialize log console scroll listener for floating button
-      const logConsoleEl = document.getElementById('log-console');
-      if (logConsoleEl) {
-        logConsoleEl.addEventListener('scroll', () => {
-          const scrollBottomBtn = document.getElementById('btn-scroll-bottom');
-          if (!scrollBottomBtn) return;
-          const distanceToBottom = logConsoleEl.scrollHeight - logConsoleEl.scrollTop - logConsoleEl.clientHeight;
-          if (distanceToBottom > 200) {
-            scrollBottomBtn.classList.remove('opacity-0', 'pointer-events-none');
-            scrollBottomBtn.classList.add('opacity-100');
-          } else {
-            scrollBottomBtn.classList.add('opacity-0', 'pointer-events-none');
-            scrollBottomBtn.classList.remove('opacity-100');
-          }
-        });
-      }
 
       // Mobile sidebar toggle binding
       const openBtn = document.getElementById('open-sidebar-btn');

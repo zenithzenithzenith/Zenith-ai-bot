@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import httpx
 import config
@@ -5,6 +6,8 @@ import config
 logger = logging.getLogger(__name__)
 
 WXPUSHER_URL = "https://wxpusher.zjiecode.com/api/send/message"
+
+PUSH_BATCH_SIZE = 15  # T1/T2 统一每批 15 篇
 
 
 def format_article_md(art: dict) -> str:
@@ -49,6 +52,9 @@ async def push_articles(articles: list[dict]) -> dict:
     """
     输入：含 tier/title/published_at/summary/url 的文章列表
     输出：{"pushed": int, "skipped": int, "failed": int}
+
+    推送策略：T1 和 T2 统一按 PUSH_BATCH_SIZE(15) 篇一组分批推送，
+    每批之间间隔 1 秒防止 WxPusher 限流。
     """
     if not config.is_wxpusher_enabled():
         logger.info("WxPusher 推送未启用 (enabled=false)，跳过推送")
@@ -65,31 +71,25 @@ async def push_articles(articles: list[dict]) -> dict:
     if not articles:
         return {"pushed": 0, "skipped": 0, "failed": 0}
 
-    t1_articles = [a for a in articles if a.get("tier") == "T1"]
-    t2_articles = [a for a in articles if a.get("tier") != "T1"]
-
     pushed_count = 0
     failed_count = 0
     skipped_count = 0
 
-    # 1. T1 文章单条推送
-    for art in t1_articles:
-        msg_md = format_article_md(art)
-        success = await send_wxpusher_message(msg_md, app_token, uid)
-        if success:
-            pushed_count += 1
-        else:
-            failed_count += 1
+    # T1 排在前面推送，然后 T2
+    sorted_articles = sorted(articles, key=lambda a: (0 if a.get("tier") == "T1" else 1))
 
-    # 2. T2 文章合并批量推送
-    if t2_articles:
-        t2_md_list = [format_article_md(art) for art in t2_articles]
-        merged_md = "\n\n---\n\n".join(t2_md_list)
+    for batch_start in range(0, len(sorted_articles), PUSH_BATCH_SIZE):
+        batch = sorted_articles[batch_start : batch_start + PUSH_BATCH_SIZE]
+        md_parts = [format_article_md(art) for art in batch]
+        merged_md = "\n\n---\n\n".join(md_parts)
         success = await send_wxpusher_message(merged_md, app_token, uid)
         if success:
-            pushed_count += len(t2_articles)
+            pushed_count += len(batch)
         else:
-            failed_count += len(t2_articles)
+            failed_count += len(batch)
+        # 批次间间隔 1s 防限流
+        if batch_start + PUSH_BATCH_SIZE < len(sorted_articles):
+            await asyncio.sleep(1)
 
     logger.info(f"WxPusher 推送完毕：成功 {pushed_count} 篇，失败 {failed_count} 篇，跳过 {skipped_count} 篇")
     return {

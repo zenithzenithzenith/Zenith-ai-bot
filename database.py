@@ -37,6 +37,12 @@ def init_db():
         except Exception:
             pass
 
+        # 迁移：为 runs 表补充 limit_warnings 列
+        try:
+            cursor.execute("ALTER TABLE runs ADD COLUMN limit_warnings TEXT DEFAULT ''")
+        except Exception:
+            pass
+
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS articles (
             id TEXT PRIMARY KEY,
@@ -419,23 +425,16 @@ def create_activation_code(code: str) -> None:
 
 
 def verify_and_use_code(code: str, username: str) -> bool:
-    """验证激活码是否有效且未使用，若有效则标记为已使用。返回 True 表示成功。"""
+    """原子验证并使用激活码：直接 UPDATE 看 affected rows，消除并发竞态。返回 True 表示成功。"""
     used_at = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT * FROM activation_codes WHERE code = ? AND is_used = 0",
-            (code,)
-        )
-        row = cursor.fetchone()
-        if not row:
-            return False
-        cursor.execute(
-            "UPDATE activation_codes SET is_used = 1, used_by = ?, used_at = ? WHERE code = ?",
+            "UPDATE activation_codes SET is_used = 1, used_by = ?, used_at = ? WHERE code = ? AND is_used = 0",
             (username, used_at, code)
         )
         conn.commit()
-        return True
+        return cursor.rowcount > 0
 
 
 def get_all_codes() -> list[dict]:
