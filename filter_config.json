@@ -3,7 +3,7 @@
   "exclude_rules": [
     "广告"
   ],
-  "http_proxy": "http://127.0.0.1:7892",
+  "http_proxy": "",
   "t1_min": 5,
   "t1_max": 20,
   "t2_min": 10,

@@ -229,6 +229,7 @@ def _generate_activation_code() -> str:
 # 白名单路径前缀（无需 Token）
 _AUTH_WHITELIST = [
     "/login.html",
+    "/vendor/",
     "/photo/",
     "/api/auth/",
     "/api/admin/",
@@ -331,6 +332,15 @@ def login_page():
     if os.path.exists(login_path):
         return FileResponse(login_path)
     return JSONResponse(status_code=404, content={"ok": False, "error": "login.html not found"})
+
+
+@app.get("/vendor/{filepath:path}")
+def serve_vendor(filepath: str):
+    """提供 vendor 目录下的本地化前端依赖（marked.js / lucide 等）"""
+    file_path = os.path.join(BASE_DIR, "vendor", filepath)
+    if os.path.exists(file_path) and os.path.isfile(file_path):
+        return FileResponse(file_path)
+    return JSONResponse(status_code=404, content={"ok": False, "error": "File not found"})
 
 
 @app.get("/photo/{filename}")
@@ -760,20 +770,17 @@ async def save_settings_api(payload: dict = Body(...)):
             if model:
                 new_lines.append(f"LLM_MODEL={model}\n")
                 model_saved = True
-            else:
-                new_lines.append(line)
+            # model 为空 → 删除 LLM_MODEL 行，回退到 XIAOMI_MODEL
         elif line.startswith("LLM_BASE_URL="):
             if base_url:
                 new_lines.append(f"LLM_BASE_URL={base_url}\n")
                 base_saved = True
-            else:
-                new_lines.append(line)
+            # base_url 为空 → 删除 LLM_BASE_URL 行，回退到 XIAOMI_API_BASE
         elif line.startswith("LLM_API_KEY="):
             if api_key and "****" not in str(api_key):
                 new_lines.append(f"LLM_API_KEY={api_key}\n")
                 key_saved = True
-            else:
-                new_lines.append(line)
+            # api_key 为空或掩码 → 删除 LLM_API_KEY 行，回退到 XIAOMI_API_KEY
         else:
             new_lines.append(line)
 
@@ -786,6 +793,13 @@ async def save_settings_api(payload: dict = Body(...)):
 
     with open(env_file, "w", encoding="utf-8") as f:
         f.writelines(new_lines)
+
+    # 保存后立即热加载 .env 到 os.environ，使后续 get_llm_config() 读到新值
+    from dotenv import load_dotenv as _reload_dotenv
+    # 清除可能已不在 .env 中的旧 LLM_* 变量，防止 os.environ 残留
+    for _k in ("LLM_MODEL", "LLM_BASE_URL", "LLM_API_KEY"):
+        os.environ.pop(_k, None)
+    _reload_dotenv(env_file, override=True, encoding="utf-8")
 
     proxy_val = body.get("http_proxy") or (body.get("filter", {}).get("http_proxy") if isinstance(body.get("filter"), dict) else None)
     if proxy_val is not None:
@@ -1187,9 +1201,7 @@ async def write_article_with_skill(payload: dict = Body(...)):
     user_prompt = "\n".join(user_parts)
 
     llm_cfg = config.get_llm_config()
-    model_name = llm_cfg.get("model", "mimo-v2.5")
-    if not (model_name.startswith("openai/") or "/" in model_name):
-        model_name = f"openai/{model_name}"
+    model_name = config.get_llm_model_for_litellm()
 
     import litellm
     os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
@@ -1230,9 +1242,7 @@ async def humanize_text(payload: dict = Body(...)):
     char_original = len(text)
 
     llm_cfg = config.get_llm_config()
-    model_name = llm_cfg.get("model", "mimo-v2.5")
-    if not (model_name.startswith("openai/") or "/" in model_name):
-        model_name = f"openai/{model_name}"
+    model_name = config.get_llm_model_for_litellm()
 
     import litellm
     os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"

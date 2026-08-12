@@ -24,6 +24,29 @@ def get_llm_config() -> dict:
     }
 
 
+def get_llm_model_for_litellm() -> str:
+    """返回 litellm 可用的完整模型名，统一前缀逻辑。
+
+    - 已知 litellm provider 前缀（如 openai/、anthropic/、ollama/）→ 原样返回
+    - 其他含 / 的模型名（如 Qwen/Qwen2.5-72B）→ 补 openai/ 前缀（OpenAI 兼容调用）
+    - 不含前缀（如 deepseek-chat、moonshot-v1-8k）→ 按 OpenAI 兼容格式拼 openai/
+    - 空/缺省 → 回退到 mimo-v2.5
+    """
+    _KNOWN_PROVIDERS = (
+        "openai/", "anthropic/", "azure/", "ollama/", "gemini/",
+        "cohere/", "mistral/", "deepseek/", "groq/", "huggingface/",
+        "vertex_ai/", "bedrock/", "ai21/", "nlp_cloud/", "replicate/",
+        "together_ai/", "sagemaker/", "cloudflare/", "ollama_chat/",
+    )
+    llm = get_llm_config()
+    model_name = llm.get("model") or ""
+    if not model_name.strip():
+        return "openai/mimo-v2.5"
+    if any(model_name.startswith(p) for p in _KNOWN_PROVIDERS):
+        return model_name
+    return f"openai/{model_name}"
+
+
 def get_filter_config() -> dict:
     """读取文章筛选配置"""
     filter_file = os.path.join(BASE_DIR, "filter_config.json")

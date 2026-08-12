@@ -25,7 +25,7 @@
     "type": "rss",
     "enabled": true,
     "description": "arXiv 人工智能论文 — 每日更新",
-    "url": "http://arxiv.org/rss/cs.AI",
+    "url": "https://arxiv.org/rss/cs.AI",
     "max_articles": 50
   },
   {

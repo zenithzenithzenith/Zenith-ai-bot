@@ -43,10 +43,7 @@ def call_llm(prompt: str, system_prompt: str, llm_cfg: dict) -> tuple[str, int]:
     if not api_key:
         raise ValueError("LLM API Key 未配置，请在 .env 文件中配置 LLM_API_KEY")
 
-    model_name = llm_cfg.get("model", "mimo-v2.5")
-    if not (model_name.startswith("openai/") or "/" in model_name):
-        model_name = f"openai/{model_name}"
-
+    model_name = config.get_llm_model_for_litellm()
     api_base = llm_cfg.get("base_url", "")
 
     messages = [
