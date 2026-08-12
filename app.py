@@ -4,6 +4,8 @@ import logging
 import secrets
 import string
 import random
+import socket
+from urllib.parse import urlparse
 from datetime import datetime, timezone, timedelta
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Body, Request
@@ -477,6 +479,29 @@ def admin_list_codes(master_key: str = ""):
     return {"ok": True, "codes": codes}
 
 
+@app.post("/api/admin/codes/note")
+def admin_update_code_note(body: dict = Body(...)):
+    """管理员更新激活码备注"""
+    master_key = body.get("master_key", "")
+    code = body.get("code", "").strip()
+    note = body.get("note", "").strip()
+
+    if not master_key or master_key != _get_master_key():
+        raise HTTPException(status_code=403, detail="管理员密钥错误")
+
+    if not code:
+        raise HTTPException(status_code=400, detail="激活码不能为空")
+
+    if len(note) > 200:
+        raise HTTPException(status_code=400, detail="备注不能超过 200 字")
+
+    if not database.update_code_note(code, note):
+        raise HTTPException(status_code=404, detail="激活码不存在")
+
+    logger.info(f"管理员更新激活码备注: {code} -> {note[:30]}")
+    return {"ok": True}
+
+
 @app.get("/api/status")
 @app.get("/status")
 def get_status():
@@ -773,6 +798,31 @@ async def save_settings_api(payload: dict = Body(...)):
     return {"ok": True}
 
 
+# ----------------- 代理连通性检测接口 -----------------
+@app.post("/api/proxy-check")
+async def proxy_check_api(payload: dict = Body(...)):
+    """快速 TCP 连接测试，判断代理端口是否可达"""
+    proxy_url = (payload or {}).get("proxy", "").strip()
+    if not proxy_url:
+        return {"ok": True, "reachable": False, "message": "未填写代理地址"}
+    try:
+        parsed = urlparse(proxy_url)
+        host = parsed.hostname
+        port = parsed.port
+        if not host or not port:
+            return {"ok": True, "reachable": False, "message": "代理地址格式无效，应为 http://host:port"}
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(2.0)
+        result = sock.connect_ex((host, port))
+        sock.close()
+        if result == 0:
+            return {"ok": True, "reachable": True, "message": f"代理 {host}:{port} 连通正常"}
+        else:
+            return {"ok": True, "reachable": False, "message": f"代理 {host}:{port} 无法连接（端口未开放）"}
+    except Exception as e:
+        return {"ok": True, "reachable": False, "message": f"检测异常: {e}"}
+
+
 @app.get("/api/feeds")
 @app.get("/feeds")
 def get_feeds_config():
@@ -839,6 +889,39 @@ def save_feeds_config(payload: dict | list = Body(...)):
     feeds = payload.get("feeds") if isinstance(payload, dict) and "feeds" in payload else payload
     if not isinstance(feeds, list):
         raise HTTPException(status_code=400, detail="Invalid feeds payload")
+    feeds_file = os.path.join(BASE_DIR, "feeds.json")
+    with open(feeds_file, "w", encoding="utf-8") as f:
+        json.dump(feeds, f, ensure_ascii=False, indent=2)
+    return {"ok": True}
+
+
+@app.patch("/api/feeds/{feed_name}")
+def patch_feed_config(feed_name: str, payload: dict = Body(...)):
+    """更新单个信源配置（按 name 匹配）"""
+    feeds = config.get_feeds()
+    found = False
+    for f in feeds:
+        if f.get("name") == feed_name:
+            if "name" in payload:
+                f["name"] = payload["name"]
+            if "url" in payload:
+                f["url"] = payload["url"]
+            if "route" in payload:
+                f["route"] = payload["route"]
+            if "description" in payload:
+                f["description"] = payload["description"]
+            if "enabled" in payload:
+                f["enabled"] = bool(payload["enabled"])
+            if "max_articles" in payload:
+                val = payload["max_articles"]
+                if val is None or val == "":
+                    f.pop("max_articles", None)
+                else:
+                    f["max_articles"] = int(val)
+            found = True
+            break
+    if not found:
+        raise HTTPException(status_code=404, detail="信源未找到")
     feeds_file = os.path.join(BASE_DIR, "feeds.json")
     with open(feeds_file, "w", encoding="utf-8") as f:
         json.dump(feeds, f, ensure_ascii=False, indent=2)
@@ -977,25 +1060,40 @@ def save_channels_config(payload: dict = Body(...)):
     return {"ok": True}
 
 
+# Skill 文件支持的扩展名（统一白名单）
+SKILL_VALID_EXTS = {".md", ".txt", ".json", ".yaml", ".yml"}
+# Skill 内容总量上限（字符），防止 system prompt token 溢出
+SKILL_MAX_CHARS = 80000
+# Skill 文件数量上限
+SKILL_MAX_FILES = 50
+
+
+def _list_skill_files(path: str) -> list:
+    """递归扫描 Skill 文件夹，返回所有有效文件的相对路径列表（排序）"""
+    result = []
+    if not path or not os.path.isdir(path):
+        return result
+    for root, _, files in os.walk(path):
+        for file in files:
+            ext = os.path.splitext(file)[1].lower()
+            if ext in SKILL_VALID_EXTS and not file.startswith("."):
+                full_path = os.path.join(root, file)
+                rel_path = os.path.relpath(full_path, path)
+                result.append(rel_path)
+    return sorted(result)
+
+
 @app.get("/api/skill/path")
 @app.get("/skill/path")
 @app.get("/skill/info")
 def get_skill_path():
-    """获取 Skill 文件夹路径及识别到的文件列表"""
+    """获取 Skill 文件夹路径及识别到的文件列表（递归）"""
     path = database.get_setting("skill_folder_path", "")
-    files = []
-    if path and os.path.isdir(path):
-        try:
-            files = [
-                f for f in os.listdir(path)
-                if os.path.isfile(os.path.join(path, f)) and not f.startswith(".")
-            ]
-        except Exception:
-            pass
+    files = _list_skill_files(path) if path else []
     return {
         "ok": True,
         "path": path,
-        "files": sorted(files),
+        "files": files,
         "loaded": bool(path and os.path.isdir(path)),
         "skill_dir": path,
         "skill_name": os.path.basename(path) if path else ""
@@ -1009,33 +1107,48 @@ def save_skill_path(payload: dict = Body(...)):
     if not path or not os.path.isdir(path):
         return {"ok": False, "error": "路径不存在，请检查输入"}
     database.set_setting("skill_folder_path", path)
-    files = [
-        f for f in os.listdir(path)
-        if os.path.isfile(os.path.join(path, f)) and not f.startswith(".")
-    ]
-    return {"ok": True, "files": sorted(files)}
+    files = _list_skill_files(path)
+    return {"ok": True, "files": files}
 
 
 @app.get("/api/skill/load")
 def load_skills():
-    """递归读取 Skill 文件夹内所有 .md / .txt / .json 文件内容"""
+    """递归读取 Skill 文件夹内所有技能文件内容（含大小限制保护）"""
     path = database.get_setting("skill_folder_path", "")
     skills = []
+    total_chars = 0
+    truncated = False
     if path and os.path.isdir(path):
-        valid_exts = {".md", ".txt", ".json"}
         for root, _, files in os.walk(path):
             for file in files:
                 ext = os.path.splitext(file)[1].lower()
-                if ext in valid_exts and not file.startswith("."):
-                    full_path = os.path.join(root, file)
-                    rel_path = os.path.relpath(full_path, path)
-                    try:
-                        with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
-                            content = f.read()
+                if ext not in SKILL_VALID_EXTS or file.startswith("."):
+                    continue
+                full_path = os.path.join(root, file)
+                rel_path = os.path.relpath(full_path, path)
+                try:
+                    with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+                        content = f.read()
+                except Exception as e:
+                    logger.warning(f"读取 Skill 文件 {file} 失败: {e}")
+                    continue
+                # 超出总字符上限时截断当前文件并停止
+                if total_chars + len(content) > SKILL_MAX_CHARS:
+                    remaining = SKILL_MAX_CHARS - total_chars
+                    if remaining > 500:
+                        content = content[:remaining] + "\n\n[... 文件内容因总体大小限制被截断 ...]"
                         skills.append({"filename": rel_path, "content": content})
-                    except Exception as e:
-                        logger.warning(f"读取 Skill 文件 {file} 失败: {e}")
-    return {"skills": skills}
+                        total_chars += len(content)
+                    truncated = True
+                    break
+                skills.append({"filename": rel_path, "content": content})
+                total_chars += len(content)
+                if len(skills) >= SKILL_MAX_FILES:
+                    truncated = True
+                    break
+            if truncated:
+                break
+    return {"skills": skills, "total_chars": total_chars, "truncated": truncated}
 
 
 @app.post("/api/skill/write")
@@ -1050,10 +1163,14 @@ async def write_article_with_skill(payload: dict = Body(...)):
 
     skills_res = load_skills()
     skills_list = skills_res.get("skills", [])
+    truncated = skills_res.get("truncated", False)
     path = database.get_setting("skill_folder_path", "")
 
     if not path or not os.path.isdir(path):
         raise HTTPException(status_code=400, detail="请先设置 Skill 文件夹路径")
+
+    if truncated:
+        logger.warning(f"Skill 内容超过 {SKILL_MAX_CHARS} 字符上限被截断，仅加载 {len(skills_list)} 个文件")
 
     system_parts = ["你是一位专业的技术/资讯写作专家。以下是为你提供的 Skill 定制文件与写作规范：\n"]
     for s in skills_list:
@@ -1100,33 +1217,18 @@ async def write_article_with_skill(payload: dict = Body(...)):
 
 @app.post("/api/humanize")
 async def humanize_text(payload: dict = Body(...)):
-    """降 AIGC 文章润色改写"""
+    """降 AIGC 文章润色改写（支持单步/两步模式）
+
+    steps: "both" (两步全做) | "step1" (仅语义改写) | "step2" (仅人性化)
+    返回: {result, step1_result, method, token_used, char_original, char_step1, char_final, diff_final}
+    """
     text = payload.get("text", "").strip()
     if not text:
         raise HTTPException(status_code=400, detail="需处理的文本内容不能为空")
 
-    humanize_dir = os.path.join(BASE_DIR, "humanize_text_lib")
+    steps = payload.get("steps", "both")
+    char_original = len(text)
 
-    if os.path.isdir(humanize_dir):
-        entry_files = ["main.py", "app.py", "humanize.py", "humanizer.py", "core.py"]
-        for entry in entry_files:
-            entry_path = os.path.join(humanize_dir, entry)
-            if os.path.isfile(entry_path):
-                try:
-                    import subprocess
-                    proc = subprocess.run(
-                        [os.sys.executable, entry_path, text],
-                        capture_output=True,
-                        text=True,
-                        timeout=30,
-                        cwd=humanize_dir
-                    )
-                    if proc.returncode == 0 and proc.stdout.strip():
-                        return {"result": proc.stdout.strip(), "method": "humanize_lib"}
-                except Exception as ex:
-                    logger.warning(f"调用 humanize_text_lib/{entry} 失败: {ex}")
-
-    prompt = f"请对以下文章进行改写，使其读起来更像真实的人类写作风格，减少AI生成的痕迹，保持原文核心信息不变，语言自然流畅：\n\n{text}"
     llm_cfg = config.get_llm_config()
     model_name = llm_cfg.get("model", "mimo-v2.5")
     if not (model_name.startswith("openai/") or "/" in model_name):
@@ -1136,23 +1238,125 @@ async def humanize_text(payload: dict = Body(...)):
     os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
     os.environ["LITELLM_TELEMETRY"] = "False"
 
-    try:
-        response = await litellm.acompletion(
-            model=model_name,
-            api_key=llm_cfg["api_key"],
-            api_base=llm_cfg["base_url"],
-            messages=[
-                {"role": "user", "content": prompt}
-            ],
-            temperature=0.7
-        )
-        content = response.choices[0].message.content
-        token_used = response.usage.total_tokens if hasattr(response, "usage") and response.usage else 0
-        database.increment_total_tokens(token_used)
-        return {"result": content, "method": "llm_rewrite", "token_used": token_used}
-    except Exception as e:
-        logger.error(f"降 AIGC LLM 改写失败: {e}")
-        raise HTTPException(status_code=500, detail=f"改写失败: {str(e)}")
+    total_tokens = 0
+    step1_result = ""
+    final_result = ""
+    method = "llm_rewrite"
+
+    # 尝试 humanize_text_lib 本地工具库
+    humanize_dir = os.path.join(BASE_DIR, "humanize_text_lib")
+    humanize_available = False
+    if os.path.isdir(humanize_dir):
+        entry_files = ["main.py", "app.py", "humanize.py", "humanizer.py", "core.py"]
+        for entry in entry_files:
+            entry_path = os.path.join(humanize_dir, entry)
+            if os.path.isfile(entry_path):
+                humanize_available = True
+                break
+
+    # Step 1: AIGC-Killer-Pro 语义改写
+    if steps in ("both", "step1"):
+        if humanize_available:
+            try:
+                import subprocess
+                proc = subprocess.run(
+                    [os.sys.executable, entry_path, text],
+                    capture_output=True, text=True, timeout=30, cwd=humanize_dir
+                )
+                if proc.returncode == 0 and proc.stdout.strip():
+                    step1_result = proc.stdout.strip()
+                    method = "humanize_lib"
+            except Exception as ex:
+                logger.warning(f"调用 humanize_text_lib 失败: {ex}")
+
+        if not step1_result:
+            # LLM 语义改写
+            prompt_s1 = (
+                "对下面这篇文章执行语义改写，去除AI写作特征（模板化表达、机械化句式），"
+                "保持原文核心信息不变，语言自然流畅，像真实人类写作风格：\n\n{text}"
+            ).format(text=text)
+            try:
+                response = await litellm.acompletion(
+                    model=model_name,
+                    api_key=llm_cfg["api_key"],
+                    api_base=llm_cfg["base_url"],
+                    messages=[{"role": "user", "content": prompt_s1}],
+                    temperature=0.7
+                )
+                step1_result = response.choices[0].message.content
+                total_tokens += response.usage.total_tokens if hasattr(response, "usage") and response.usage else 0
+            except Exception as e:
+                logger.error(f"Step1 语义改写失败: {e}")
+                raise HTTPException(status_code=500, detail=f"Step1 改写失败: {str(e)}")
+    else:
+        step1_result = text  # 跳过 step1，原样传给 step2
+
+    char_step1 = len(step1_result)
+
+    # Step 2: Humanize-Text 人性化（翻译链）
+    if steps in ("both", "step2"):
+        if steps == "step2":
+            # 仅 step2 时，step1_result 就是输入原文
+            step1_result = text
+            char_step1 = char_original
+
+        prompt_s2 = (
+            "对以下文章进行人性化润色，使其读起来更像真实人类写作，"
+            "调整句式节奏、增加口语化表达，保持核心信息不变：\n\n{text}"
+        ).format(text=step1_result)
+        try:
+            response = await litellm.acompletion(
+                model=model_name,
+                api_key=llm_cfg["api_key"],
+                api_base=llm_cfg["base_url"],
+                messages=[{"role": "user", "content": prompt_s2}],
+                temperature=0.8
+            )
+            final_result = response.choices[0].message.content
+            total_tokens += response.usage.total_tokens if hasattr(response, "usage") and response.usage else 0
+        except Exception as e:
+            logger.error(f"Step2 人性化处理失败: {e}")
+            final_result = step1_result  # 失败时回退到 step1 结果
+    else:
+        final_result = step1_result  # 仅 step1 时，最终结果就是 step1 结果
+
+    char_final = len(final_result)
+
+    # 生成 diff（原文 vs 最终结果）
+    diff_final = _generate_diff(text, final_result)
+
+    if total_tokens > 0:
+        database.increment_total_tokens(total_tokens)
+
+    return {
+        "result": final_result,
+        "step1_result": step1_result,
+        "final_result": final_result,
+        "method": method,
+        "token_used": total_tokens,
+        "char_original": char_original,
+        "char_step1": char_step1,
+        "char_final": char_final,
+        "diff_final": diff_final
+    }
+
+
+def _generate_diff(original: str, modified: str) -> list:
+    """生成简易 diff 序列，用于前端彩色渲染"""
+    import difflib
+    sm = difflib.SequenceMatcher(None, original, modified)
+    diff_segments = []
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "equal":
+            diff_segments.append({"type": "equal", "text": original[i1:i2]})
+        elif op == "replace":
+            diff_segments.append({"type": "delete", "text": original[i1:i2]})
+            diff_segments.append({"type": "insert", "text": modified[j1:j2]})
+        elif op == "delete":
+            diff_segments.append({"type": "delete", "text": original[i1:i2]})
+        elif op == "insert":
+            diff_segments.append({"type": "insert", "text": modified[j1:j2]})
+    return diff_segments
 
 
 async def run_pipeline_task(run_id: str, feeds: list):

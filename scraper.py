@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 import logging
 import os
 import re
+import socket
+from urllib.parse import urlparse
 import dateutil.parser
 import feedparser
 import httpx
@@ -186,12 +188,39 @@ async def fetch_single_source_with_timeout(feed: dict, time_range_hours: int, pr
         return {"articles": [], "raw_count": 0}
 
 
+def _check_proxy_reachable(proxy_url: str, timeout: float = 1.5) -> bool:
+    """快速 TCP 连接测试，判断代理端口是否可达"""
+    if not proxy_url:
+        return False
+    try:
+        parsed = urlparse(proxy_url)
+        host = parsed.hostname
+        port = parsed.port
+        if not host or not port:
+            return False
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(timeout)
+        result = sock.connect_ex((host, port))
+        sock.close()
+        return result == 0
+    except Exception:
+        return False
+
+
 async def fetch_all_sources(feeds: list) -> list[dict]:
     """并发爬取所有信源，每个信源独立 30s 超时防死锁，失败不中断总体流程"""
     database.init_db()
     filter_cfg = config.get_filter_config()
     time_range_hours = filter_cfg.get("time_range_hours", 120)
     proxy = filter_cfg.get("http_proxy") or None
+
+    # 代理健康预检：不可达时直接降级为直连，避免每个信源浪费十几秒在无效重试上
+    if proxy:
+        if _check_proxy_reachable(proxy):
+            logger.info(f"代理 {proxy} 可达，本次抓取使用代理")
+        else:
+            logger.warning(f"代理 {proxy} 不可达，本次抓取降级为直连")
+            proxy = None
 
     enabled_feeds = [f for f in feeds if f.get("enabled", True) is not False]
     if not enabled_feeds:

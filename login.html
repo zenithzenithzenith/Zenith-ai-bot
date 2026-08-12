@@ -579,6 +579,11 @@
     td { color: rgba(255,255,255,0.85); }
     .copy-btn { background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.14); color: white; padding: 4px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; font-family: var(--font); transition: background 0.2s; }
     .copy-btn:hover { background: rgba(255,255,255,0.22); }
+    .note-input { background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.10); color: rgba(255,255,255,0.80); padding: 4px 8px; border-radius: 6px; font-size: 12px; font-family: var(--font); width: 120px; transition: border-color 0.2s; }
+    .note-input:focus { outline: none; border-color: rgba(37,99,235,0.6); }
+    .note-input::placeholder { color: rgba(255,255,255,0.25); }
+    .note-save-btn { background: rgba(37,99,235,0.20); border: 1px solid rgba(37,99,235,0.35); color: rgba(147,197,253,0.9); padding: 3px 8px; border-radius: 6px; cursor: pointer; font-size: 11px; font-family: var(--font); transition: background 0.2s; }
+    .note-save-btn:hover { background: rgba(37,99,235,0.35); }
 
     /* ─────────────────────────────────────────
        TOAST
@@ -948,7 +953,7 @@
         </div>
         <div class="table-container">
           <table>
-            <thead><tr><th>激活码</th><th>状态</th><th>注册用户</th><th>操作</th></tr></thead>
+            <thead><tr><th>激活码</th><th>状态</th><th>注册用户</th><th>备注</th><th>操作</th></tr></thead>
             <tbody id="codes-tbody"></tbody>
           </table>
         </div>
@@ -1174,7 +1179,7 @@
       const tbody = document.getElementById('codes-tbody');
       tbody.innerHTML = '';
       if (!codes || codes.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:rgba(255,255,255,0.4)">暂无数据</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:rgba(255,255,255,0.4)">暂无数据</td></tr>';
         return;
       }
       codes.forEach(c => {
@@ -1182,15 +1187,40 @@
         const tc = document.createElement('td'); tc.innerText = c.code || c;
         const ts = document.createElement('td'); ts.innerHTML = (c.is_used === 1 || c.is_used === true) ? '<span style="color:#f87171">已使用</span>' : '<span style="color:#34d399">未使用</span>';
         const tu = document.createElement('td'); tu.innerText = c.used_by || '-';
+        // 备注列
+        const tn = document.createElement('td');
+        const codeStr = typeof c === 'string' ? c : (c.code || '');
+        const noteVal = (typeof c === 'object' && c.note) ? c.note : '';
+        const input = document.createElement('input');
+        input.className = 'note-input'; input.type = 'text';
+        input.value = noteVal; input.placeholder = '添加备注...';
+        input.maxLength = 200;
+        input.dataset.code = codeStr;
+        // Enter 键保存
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); saveCodeNote(codeStr, input.value); }
+        });
+        tn.appendChild(input);
         const ta = document.createElement('td');
         const btn = document.createElement('button');
         btn.className = 'copy-btn'; btn.innerText = '复制';
-        const ct = typeof c === 'string' ? c : (c.code || '');
-        btn.onclick = () => { navigator.clipboard.writeText(ct); showToast('已复制', 'success'); };
+        btn.onclick = () => { navigator.clipboard.writeText(codeStr); showToast('已复制', 'success'); };
         ta.appendChild(btn);
-        tr.append(tc, ts, tu, ta);
+        tr.append(tc, ts, tu, tn, ta);
         tbody.appendChild(tr);
       });
+    }
+
+    async function saveCodeNote(code, note) {
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/codes/note`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ master_key: window._masterKey, code, note })
+        });
+        const data = await res.json();
+        if (data.ok) showToast('备注已保存', 'success');
+        else showToast(data.detail || '保存失败', 'error');
+      } catch(e) { showToast('网络错误', 'error'); }
     }
   </script>
 </html>

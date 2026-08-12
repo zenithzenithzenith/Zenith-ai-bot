@@ -4110,6 +4110,36 @@
           </div>
         </div>
 
+        <!-- 2.5 Network Proxy Configuration -->
+        <div class="bg-surface border border-default rounded-lg p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-subtle pb-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="globe" class="w-4 h-4 text-cyan-400"></i>
+              <h3 class="text-sm font-semibold text-slate-200">🌐 网络代理 (VPN/Proxy)</h3>
+            </div>
+            <span id="settings-proxy-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-500/10 text-slate-400 border border-slate-500/20">未配置</span>
+          </div>
+
+          <div class="space-y-4">
+            <div class="space-y-1.5">
+              <label class="text-xs text-slate-400 font-medium">代理地址</label>
+              <input type="text" id="settings-proxy-input" class="w-full bg-overlay border border-default rounded-lg px-3 py-2 text-xs font-mono text-slate-250 outline-none focus:border-[var(--accent-blue)]" placeholder="http://127.0.0.1:7890">
+              <p class="text-[10px] text-slate-500">填写本地 VPN 代理地址，如 Clash 的 http://127.0.0.1:7890。留空则直连。抓取前会自动检测可达性，不可达时自动降级直连。</p>
+            </div>
+
+            <div id="settings-proxy-test-result" class="text-[10px] font-medium hidden"></div>
+
+            <div class="flex items-center gap-2">
+              <button id="btn-test-proxy" onclick="testProxy()" class="px-3 py-1.5 border border-slate-600 hover:border-slate-400 hover:bg-white/[0.03] text-slate-300 rounded-md text-xs font-medium btn-press transition-all">
+                测试连通性
+              </button>
+              <button id="btn-save-proxy" onclick="saveProxyConfig()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold btn-press transition-all">
+                保存代理配置
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- 3. Scheduler Configuration -->
         <div class="bg-surface border border-default rounded-lg p-5 space-y-4">
           <div class="flex items-center justify-between border-b border-subtle pb-3">
@@ -4336,7 +4366,7 @@
             <!-- 隐藏的文件夹选择 input -->
             <input type="file" id="tweet-skill-dir-input" webkitdirectory mozdirectory style="display:none" onchange="onSkillDirSelected(this)">
             <!-- 选择 Skill 按钮 -->
-            <button id="btn-select-skill" onclick="document.getElementById('tweet-skill-dir-input').click()" class="px-2.5 py-1.5 border border-slate-700 hover:border-blue-500/50 hover:bg-blue-500/[0.06] rounded-md text-xs text-slate-300 flex items-center gap-1.5 transition-all btn-press" title="选择包含 SKILL.md 的 skill 文件夹">
+            <button id="btn-select-skill" onclick="document.getElementById('tweet-skill-dir-input').click()" class="px-2.5 py-1.5 border border-slate-700 hover:border-blue-500/50 hover:bg-blue-500/[0.06] rounded-md text-xs text-slate-300 flex items-center gap-1.5 transition-all btn-press" title="选择你的 Skill 文件夹">
               <i data-lucide="folder-open" class="w-3.5 h-3.5 text-blue-400" id="tweet-select-skill-icon"></i>
               <span>选择 Skill</span>
             </button>
@@ -5935,7 +5965,7 @@
         const feeds = await response.json();
 
         const grid = document.getElementById('feeds-list-container');
-        grid.innerHTML = '';
+        grid.innerHTML = `<div class="text-[11px] text-slate-500 py-1.5 px-2 mb-1 flex items-center gap-1.5"><i data-lucide="info" class="w-3 h-3"></i>双击信源行可展开编辑详情（含 AI 处理上限、订阅地址等）</div>`;
 
         if (feeds.length === 0) {
           grid.innerHTML = `<div class="text-center py-12 text-slate-500">当前没有定义任何信源配置</div>`;
@@ -5955,6 +5985,7 @@
           row.dataset.feedRoute = feed.route || '';
           row.dataset.feedDesc = feed.description || '';
           row.dataset.feedType = feed.type;
+          row.dataset.feedMaxArticles = feed.max_articles || '';
           row.innerHTML = `
             <div class="flex items-center gap-3">
               <!-- Custom switch toggle -->
@@ -5997,9 +6028,16 @@
                 <div class="detail-label">订阅 URL</div>
                 <input type="text" class="detail-input detail-url" value="${feedUrlValue}" placeholder="订阅地址">
               </div>
-              <div>
-                <div class="detail-label">信源描述</div>
-                <input type="text" class="detail-input detail-desc" value="${feed.description || ''}" placeholder="信源描述（可选）">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <div class="detail-label">信源描述</div>
+                  <input type="text" class="detail-input detail-desc" value="${feed.description || ''}" placeholder="信源描述（可选）">
+                </div>
+                <div>
+                  <div class="detail-label">AI 处理上限（留空=不限制）</div>
+                  <input type="number" min="1" class="detail-input detail-max-articles" value="${feed.max_articles || ''}" placeholder="如 100，超出部分不送 AI">
+                  <p class="text-[10px] text-slate-500 mt-1">限制该信源送入 AI 筛选的最大篇数，超出部分仅入库不推送</p>
+                </div>
               </div>
               <div class="flex items-center justify-end gap-2 pt-1">
                 <button class="btn-cancel-feed" onclick="collapseFeedDetail(this)">取消</button>
@@ -6072,6 +6110,7 @@
       const newName = panel.querySelector('.detail-name').value.trim();
       const newUrl = panel.querySelector('.detail-url').value.trim();
       const newDesc = panel.querySelector('.detail-desc').value.trim();
+      const newMaxArt = panel.querySelector('.detail-max-articles')?.value.trim() || '';
       const feedType = row.dataset.feedType;
       const originalUrl = row.dataset.feedUrl || row.dataset.feedRoute;
 
@@ -6090,13 +6129,14 @@
       } else {
         body.url = newUrl;
       }
+      if (newMaxArt) body.max_articles = parseInt(newMaxArt, 10);
 
       try {
-        const response = await _apiFetch(
-          `${API_BASE}/feeds/${encodeURIComponent(originalUrl)}`,
+        const feedName = row.dataset.feedName;
+        const response = await authFetch(
+          `${API_BASE}/api/feeds/${encodeURIComponent(feedName)}`,
           {
             method: 'PATCH',
-            headers: { ...authHeaders(), 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
           }
         );
@@ -6113,13 +6153,12 @@
 
     async function toggleFeedState(feedName, toggleDiv) {
       const newState = !toggleDiv.classList.contains('on');
-      const feedUrl = feedName;
       try {
-        const response = await _apiFetch(
-          `${API_BASE}/feeds/${encodeURIComponent(feedUrl)}?enabled=${newState}`,
+        const response = await authFetch(
+          `${API_BASE}/api/feeds/${encodeURIComponent(feedName)}`,
           {
-            method: 'PUT',
-            headers: authHeaders()
+            method: 'PATCH',
+            body: JSON.stringify({ enabled: newState })
           }
         );
         if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -7007,6 +7046,16 @@
         const filter = data.filter || {};
         const proxyInput = document.getElementById('settings-proxy-input') || document.getElementById('filter-proxy-input');
         if (proxyInput) proxyInput.value = filter.http_proxy || '';
+        const proxyBadge = document.getElementById('settings-proxy-badge');
+        if (proxyBadge) {
+          if (filter.http_proxy) {
+            proxyBadge.textContent = '已配置';
+            proxyBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-green)]/10 text-[var(--accent-green)] border border-[var(--accent-green)]/20';
+          } else {
+            proxyBadge.textContent = '未配置';
+            proxyBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-500/10 text-slate-400 border border-slate-500/20';
+          }
+        }
 
       } catch (err) {
         console.warn("拉取系统设置失败:", err);
@@ -7250,6 +7299,55 @@
       }
     }
 
+    async function saveProxyConfig() {
+      const proxyVal = document.getElementById('settings-proxy-input')?.value.trim() || '';
+      try {
+        const res = await authFetch(`${API_BASE}/api/settings/save`, {
+          method: 'POST',
+          body: JSON.stringify({
+            http_proxy: proxyVal
+          })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        showToast("✅ 代理配置已保存", "success");
+        await fetchNotificationConfig();
+      } catch (err) {
+        showToast("❌ 保存代理配置失败: " + err.message, "error");
+      }
+    }
+
+    async function testProxy() {
+      const proxyVal = document.getElementById('settings-proxy-input')?.value.trim() || '';
+      const resultEl = document.getElementById('settings-proxy-test-result');
+      const btn = document.getElementById('btn-test-proxy');
+      if (!resultEl || !btn) return;
+      btn.disabled = true;
+      btn.textContent = '检测中...';
+      resultEl.classList.remove('hidden');
+      try {
+        const res = await authFetch(`${API_BASE}/api/proxy-check`, {
+          method: 'POST',
+          body: JSON.stringify({ proxy: proxyVal })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (data.reachable) {
+          resultEl.className = 'text-[10px] text-[var(--accent-green)] font-medium flex items-center gap-1';
+          resultEl.innerHTML = '<i data-lucide="check-circle" class="w-3.5 h-3.5"></i> ' + data.message;
+        } else {
+          resultEl.className = 'text-[10px] text-[var(--accent-red)] font-medium flex items-center gap-1';
+          resultEl.innerHTML = '<i data-lucide="x-circle" class="w-3.5 h-3.5"></i> ' + data.message;
+        }
+        lucide.createIcons();
+      } catch (err) {
+        resultEl.className = 'text-[10px] text-[var(--accent-red)] font-medium';
+        resultEl.textContent = '检测失败: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '测试连通性';
+      }
+    }
+
     async function saveWebhookConfig() {
       const payload = {
         webhook_url: document.getElementById('settings-webhook-url').value.trim(),
@@ -7432,7 +7530,7 @@
         badge.style.background = "rgba(239,68,68,0.15)";
         badge.style.color = "#f87171";
         badge.style.borderColor = "rgba(239,68,68,0.3)";
-        badge.title = data.error || "请点击「选择 Skill」选择包含 SKILL.md 的文件夹";
+        badge.title = data.error || "请点击「选择 Skill」选择你的 Skill 文件夹";
         if (pathLabel) {
           pathLabel.textContent = "";
           pathLabel.classList.add('hidden');
@@ -7470,7 +7568,7 @@
       if (firstFile.path) {
         // Electron 环境：file.path 是绝对路径，取其目录
         skillDir = firstFile.path.replace(/[/\\][^/\\]+$/, ""); // 去掉文件名，取父目录
-        // 如果选的是子文件夹里的文件，要找到包含 SKILL.md 的那一层
+        // 如果选的是子文件夹里的文件，要找到 skill 根目录那一层
         // webkitRelativePath = "根文件夹/子路径/文件名"，取根文件夹名
         const relParts = firstFile.webkitRelativePath.split(/[/\\]/);
         const rootFolderName = relParts[0]; // 用户选定的文件夹名
@@ -7497,7 +7595,7 @@
       input.value = ""; // 重置 input，允许重复选同一文件夹
     }
 
-    // 发送路径到后端 /skill/set-dir，验证+写入.env+热重载
+    // 发送路径到后端 /api/skill/path/save，保存到数据库
     async function applySkillDir(skillDir) {
       const badge = document.getElementById('tweet-skill-badge');
       const pathLabel = document.getElementById('tweet-skill-path-label');
@@ -7509,27 +7607,43 @@
       }
       
       try {
-        const response = await _apiFetch(`${API_BASE}/skill/set-dir`, {
+        const response = await authFetch(`${API_BASE}/api/skill/path/save`, {
           method: 'POST',
-          headers: authHeaders(),
-          body: JSON.stringify({ skill_dir: skillDir })
+          body: JSON.stringify({ path: skillDir })
         });
-        
-        if (response.status === 401) {
-          throw new Error("无操作权限，请检查设置中的 Agent Token");
-        }
         
         const data = await response.json();
         
-        if (!response.ok) {
-          // 后端返回了错误（如 SKILL.md 不存在）
-          updateSkillBadgeUI({ loaded: false, error: data.detail || "路径无效" }, badge, pathLabel);
-          showToast("❌ " + (data.detail || "Skill 文件夹无效"), "error");
+        if (!response.ok || !data.ok) {
+          if (badge) {
+            badge.textContent = "路径无效";
+            badge.style.background = "rgba(239,68,68,0.15)";
+            badge.style.color = "#f87171";
+          }
+          showToast("❌ " + (data.error || "Skill 文件夹无效"), "error");
           return;
         }
         
-        updateSkillBadgeUI(data, badge, pathLabel);
-        showToast(`✅ Skill 已切换为：${data.skill_name}`, "success");
+        // 保存成功后刷新 UI
+        const input = document.getElementById('skill-folder-path-input');
+        if (input) input.value = skillDir;
+        renderSkillFilesList(data.files || []);
+        
+        if (badge) {
+          const fileCount = (data.files || []).length;
+          if (fileCount > 0) {
+            badge.textContent = `Skill已生效 (${fileCount}文件)`;
+            badge.className = 'text-xs font-normal px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+            badge.style.background = '';
+            badge.style.color = '';
+          } else {
+            badge.textContent = '⚠ Skill 文件夹为空';
+            badge.className = 'text-xs font-normal px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20';
+            badge.style.background = '';
+            badge.style.color = '';
+          }
+        }
+        showToast(`✅ Skill 路径已保存：${skillDir}`, "success");
         
       } catch (err) {
         console.error("切换 Skill 失败:", err);
@@ -7659,115 +7773,11 @@
       return string.replace(/[&<>"']/g, function(m) { return map[m]; });
     }
 
-    async function generateTweet() {
-      const selectedUrls = getSelectedTweetUrls();
-      
-      // 解析手动输入的 URL
-      const manualVal = document.getElementById('tweet-manual-urls').value;
-      const manualUrls = manualVal.split('\n')
-        .map(line => line.trim())
-        .filter(line => line.length > 0 && (line.startsWith('http://') || line.startsWith('https://')));
-        
-      const combinedUrls = [...selectedUrls, ...manualUrls];
-      
-      if (combinedUrls.length === 0) {
-        showToast("请先选择或输入至少一个合法的文章 URL", "warning");
-        return;
-      }
-
-      // UI state transition
-      const btn = document.getElementById('tweet-generate-btn');
-      const emptyState = document.getElementById('tweet-empty-state');
-      const loadingState = document.getElementById('tweet-loading-state');
-      const resultBody = document.getElementById('tweet-result-body');
-      const copyBtn = document.getElementById('tweet-copy-btn');
-      const loadTitle = document.getElementById('tweet-loading-title');
-      const loadSubtitle = document.getElementById('tweet-loading-subtitle');
-
-      btn.disabled = true;
-      btn.classList.add('opacity-50', 'pointer-events-none');
-      emptyState.classList.add('hidden');
-      resultBody.classList.add('hidden');
-      copyBtn.classList.add('hidden');
-      loadingState.classList.remove('hidden');
-
-      loadTitle.textContent = "正在处理中";
-      loadSubtitle.textContent = `抓取并清洗网页正文，共 ${combinedUrls.length} 个链接...`;
-
-      try {
-        const response = await _apiFetch(`${API_BASE}/skill/compose`, {
-          method: 'POST',
-          headers: authHeaders(),
-          body: JSON.stringify({ urls: combinedUrls })
-        });
-        
-        if (response.status === 401) {
-          throw new Error("无操作权限，请检查设置中的 Agent Token");
-        }
-        if (!response.ok) {
-          const detail = await response.json().catch(() => ({}));
-          throw new Error(detail.detail || "服务器生成错误 (" + response.status + ")");
-        }
-        
-        const data = await response.json();
-        currentGeneratedTweetContent = data.draft || data.result || "";
-
-        // 提取 token 消耗信息
-        const tokenUsage = data.token_usage;
-        const tokenInfo = tokenUsage
-          ? `📊 本次消耗 Token：输入 ${(tokenUsage.prompt_tokens || 0).toLocaleString()} + 输出 ${(tokenUsage.completion_tokens || 0).toLocaleString()} = 共 ${(tokenUsage.total_tokens || 0).toLocaleString()}`
-          : "";
-
-        if (currentGeneratedTweetContent) {
-          resultBody.innerHTML = marked.parse(currentGeneratedTweetContent);
-          loadingState.classList.add('hidden');
-          resultBody.classList.remove('hidden');
-          copyBtn.classList.remove('hidden');
-
-          // 显示 token 消耗
-          const tokenEl = document.getElementById('tweet-token-info');
-          if (tokenEl && tokenInfo) {
-            tokenEl.textContent = tokenInfo;
-            tokenEl.classList.remove('hidden');
-          } else if (tokenEl) {
-            tokenEl.classList.add('hidden');
-          }
-
-          showToast("推文生成成功" + (tokenInfo ? ` · ${(tokenUsage.total_tokens || 0).toLocaleString()} tokens` : ""), "success");
-        } else {
-          throw new Error("大模型返回内容为空");
-        }
-      } catch (err) {
-        console.error("生成推文失败:", err);
-        loadingState.classList.add('hidden');
-        emptyState.classList.remove('hidden');
-        showToast("生成推文失败: " + err.message, "error");
-      } finally {
-        btn.disabled = false;
-        btn.classList.remove('opacity-50', 'pointer-events-none');
-        lucide.createIcons();
-      }
-    }
-
-    function copyTweetResult() {
-      if (!currentGeneratedTweetContent) return;
-      
-      navigator.clipboard.writeText(currentGeneratedTweetContent)
-        .then(() => {
-          showToast("推文内容已复制到剪贴板", "success");
-        })
-        .catch(err => {
-          console.error("复制失败:", err);
-          showToast("复制失败，请手动选择复制", "error");
-        });
-    }
-
     // ==================== AIGC DEDUP PANEL FUNCTIONS ====================
     let dedupActiveInputTab = 'text';
     let dedupUploadedFile = null;
     let dedupSelectedFile = null;
     let dedupResultData = null;
-    const dedupRenderResult = renderResult;
 
     // Switch between Text Paste and File Upload input tabs
     function dedupSwitchTab(tab) {
@@ -7926,85 +7936,6 @@
       return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
     }
 
-    // Trigger AIGC de-duplication
-    async function dedupRun() {
-      const btn       = document.getElementById('dedup-run-btn');
-      const textarea  = document.getElementById('dedup-textarea');
-      const fileInput = document.getElementById('dedup-file-input');
-      const progressEl = document.getElementById('dedup-progress');
-
-      // 输入校验
-      if (dedupActiveInputTab === 'text' && !textarea.value.trim()) {
-        showToast("请输入文本内容后再执行", "warning"); return;
-      }
-      if (dedupActiveInputTab === 'file' && (!fileInput.files || fileInput.files.length === 0)) {
-        showToast("请先上传文件", "warning"); return;
-      }
-
-      // ★ 保留图标，用 innerHTML 更新按钮状态
-      btn.disabled = true;
-      btn.innerHTML = `<svg class="animate-spin w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" style="display:inline-block; vertical-align:middle; width:16px; height:16px;">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-      </svg><span id="dedup-btn-label">Step1 语义改写中…</span>`;
-
-      // ★ 显示进度提示
-      if (progressEl) {
-        progressEl.classList.remove('hidden');
-        progressEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-blue-500 animate-pulse mr-2"></span>
-          <span id="dedup-stage-label">⚙️ Step1 AIGC-Killer-Pro 语义改写中，请耐心等待（约30-60秒）…</span>`;
-      }
-
-      const fd = new FormData();
-      if (dedupActiveInputTab === 'file' && fileInput.files.length > 0) {
-        fd.append("file", fileInput.files[0]);
-      } else {
-        fd.append("text", textarea.value.trim());
-      }
-      const stepsVal = document.querySelector('input[name="steps"]:checked')?.value || 'both';
-      fd.append("steps", stepsVal);
-
-      // 在等待期间模拟 Step1→Step2 进度切换（40s 后切换提示文字）
-      const stepTimer = stepsVal === 'both' ? setTimeout(() => {
-        const sl = document.getElementById('dedup-stage-label');
-        const bl = document.getElementById('dedup-btn-label');
-        if (sl) sl.textContent = "⚙️ Step2 Humanize-Text 人性化处理中（翻译链运行中）…";
-        if (bl) bl.textContent = "Step2 人性化处理中…";
-      }, 40000) : null;
-
-      try {
-        const token = getAgentToken();
-        // 不设置 Content-Type，让浏览器自动附加 multipart/form-data boundary
-        const resp = await authFetch(`${API_BASE}/aigc-dedup`, {
-          method: 'POST',
-          body: fd
-        });
-        if (stepTimer) clearTimeout(stepTimer);
-
-        if (!resp.ok) {
-          const errData = await resp.json().catch(() => ({ detail: resp.statusText }));
-          throw new Error(errData.detail || `HTTP ${resp.status}`);
-        }
-
-        const data = await resp.json();
-        if (document.getElementById('dedup-time')) {
-          document.getElementById('dedup-time').textContent = `⚡ 用时: ${data.elapsed} 秒`;
-        }
-        dedupRenderResult(data);
-        showToast("✅ 去重处理完成", "success");
-
-      } catch (err) {
-        console.error("AIGC去重失败:", err);
-        // ★ 修复：正确拼入 err.message
-        showToast(`❌ 处理失败: ${err.message}`, "error");
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i><span>开始去重处理</span>`;
-        lucide.createIcons();
-        if (progressEl) progressEl.classList.add('hidden');
-      }
-    }
-
     // Bind copy button listener inside global DOMContentLoaded
     window.addEventListener('DOMContentLoaded', () => {
       const copyBtn = document.getElementById("dedup-copy-btn");
@@ -8141,10 +8072,12 @@
           const route = row.dataset.feedRoute;
           const desc = row.dataset.feedDesc;
           const isEnabled = row.querySelector('.toggle')?.classList.contains('on');
+          const maxArt = row.dataset.feedMaxArticles;
 
           const feedObj = { name, type, enabled: isEnabled !== false, description: desc };
           if (type === 'rsshub' || route) feedObj.route = route || url;
           else feedObj.url = url;
+          if (maxArt) feedObj.max_articles = parseInt(maxArt, 10);
           feeds.push(feedObj);
         });
 
@@ -8818,12 +8751,14 @@
         }
 
         const data = await res.json();
+        const generatedContent = data.content || '';
 
         if (loadingState) loadingState.classList.add('hidden');
         if (resultBody) {
           resultBody.classList.remove('hidden');
-          resultBody.innerHTML = marked.parse(data.content || '');
+          resultBody.innerHTML = marked.parse(generatedContent);
         }
+        currentGeneratedTweetContent = generatedContent;
         if (copyBtn) copyBtn.classList.remove('hidden');
         if (tokenInfo) {
           tokenInfo.classList.remove('hidden');
@@ -8841,6 +8776,32 @@
           btn.innerHTML = `<i data-lucide="edit-3" class="w-4 h-4"></i><span>✍️ 开始写文章</span>`;
         }
         lucide.createIcons();
+      }
+    }
+
+    async function copyTweetResult() {
+      if (!currentGeneratedTweetContent) {
+        showToast('暂无内容可复制', 'warning');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(currentGeneratedTweetContent);
+        showToast('✅ 已复制到剪贴板', 'success');
+      } catch (err) {
+        // 降级方案：临时 textarea + execCommand
+        const textarea = document.createElement('textarea');
+        textarea.value = currentGeneratedTweetContent;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast('✅ 已复制到剪贴板', 'success');
+        } catch (e2) {
+          showToast('❌ 复制失败，请手动选择文本复制', 'error');
+        }
+        document.body.removeChild(textarea);
       }
     }
 
@@ -8890,21 +8851,35 @@
         return;
       }
 
+      const steps = document.querySelector('input[name="steps"]:checked')?.value || 'both';
       const btn = document.getElementById('dedup-run-btn');
+      const progressEl = document.getElementById('dedup-progress');
+
       if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<svg class="animate-spin w-4 h-4 mr-1 inline" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path></svg> 🔄 降 AIGC 处理中...`;
+        btn.innerHTML = `<svg class="animate-spin w-4 h-4 mr-1 inline" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path></svg> <span id="dedup-btn-label">Step1 语义改写中…</span>`;
       }
 
-      const timeEl = document.getElementById('dedup-time');
-      const tabFinal = document.getElementById('tab-final');
-      const tabStep1 = document.getElementById('tab-step1');
+      // 进度提示
+      if (progressEl) {
+        progressEl.classList.remove('hidden');
+        progressEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-blue-500 animate-pulse mr-2"></span><span id="dedup-stage-label">⚙️ Step1 AIGC-Killer-Pro 语义改写中，请耐心等待…</span>`;
+      }
+      // 两步模式下，40s 后切换提示
+      const stepTimer = steps === 'both' ? setTimeout(() => {
+        const sl = document.getElementById('dedup-stage-label');
+        const bl = document.getElementById('dedup-btn-label');
+        if (sl) sl.textContent = "⚙️ Step2 Humanize-Text 人性化处理中…";
+        if (bl) bl.textContent = "Step2 人性化处理中…";
+      }, 40000) : null;
 
       try {
         const res = await authFetch(`${API_BASE}/api/humanize`, {
           method: 'POST',
-          body: JSON.stringify({ text: text })
+          body: JSON.stringify({ text: text, steps: steps })
         });
+
+        if (stepTimer) clearTimeout(stepTimer);
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({ detail: res.statusText }));
@@ -8914,9 +8889,17 @@
         const data = await res.json();
         const methodLabel = data.method === 'humanize_lib' ? '工具库改写' : 'LLM 改写';
 
-        if (tabFinal) tabFinal.textContent = data.result || '';
-        if (tabStep1) tabStep1.textContent = `[处理方式: ${methodLabel}]\n\n${data.result || ''}`;
-        if (timeEl) timeEl.textContent = `处理方式：${methodLabel}`;
+        // 填充四个标签页
+        if (typeof renderResult === 'function') {
+          renderResult(data);
+        }
+
+        // 时间/方式提示
+        const timeEl = document.getElementById('dedup-time');
+        if (timeEl) {
+          const stepInfo = steps === 'both' ? '两步完成' : steps === 'step1' ? '仅 Step1' : '仅 Step2';
+          timeEl.textContent = `${methodLabel} · ${stepInfo} · ${data.token_used || 0} tokens`;
+        }
 
         showToast('✅ 降 AIGC 处理完成', 'success');
 
@@ -8927,6 +8910,7 @@
           btn.disabled = false;
           btn.innerHTML = `<i data-lucide="refresh-cw" class="w-4 h-4"></i><span>🔄 开始降 AIGC</span>`;
         }
+        if (progressEl) progressEl.classList.add('hidden');
         lucide.createIcons();
       }
     }

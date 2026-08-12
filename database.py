@@ -121,9 +121,16 @@ def init_db():
             is_used INTEGER DEFAULT 0,
             used_by TEXT DEFAULT NULL,
             used_at TEXT DEFAULT NULL,
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            note TEXT DEFAULT ''
         )
         """)
+
+        # 迁移：为旧数据库添加 note 列（如果不存在）
+        cursor.execute("PRAGMA table_info(activation_codes)")
+        columns = [row[1] for row in cursor.fetchall()]
+        if "note" not in columns:
+            cursor.execute("ALTER TABLE activation_codes ADD COLUMN note TEXT DEFAULT ''")
 
         conn.commit()
 
@@ -442,9 +449,21 @@ def get_all_codes() -> list[dict]:
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-        SELECT code, is_used, used_by, used_at, created_at
+        SELECT code, is_used, used_by, used_at, created_at, note
         FROM activation_codes
         ORDER BY created_at DESC
         """)
         rows = cursor.fetchall()
         return [dict(row) for row in rows]
+
+
+def update_code_note(code: str, note: str) -> bool:
+    """更新激活码的备注。返回 True 表示成功。"""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "UPDATE activation_codes SET note = ? WHERE code = ?",
+            (note, code)
+        )
+        conn.commit()
+        return cursor.rowcount > 0
