@@ -1,6 +1,6 @@
 {
   "wxpusher": {
-    "enabled": true,
+    "enabled": false,
     "config": {
       "app_token": "",
       "uid": ""

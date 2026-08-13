@@ -25,7 +25,15 @@ logger = logging.getLogger(__name__)
 # ── 代理配置 ──
 
 def _get_proxy() -> str | None:
-    """从环境变量读取代理地址（.env 中的 HTTP_PROXY / HTTPS_PROXY）"""
+    """从 filter_config.json 读取代理地址（与 scraper 统一），env 作为兜底"""
+    try:
+        import config
+        filter_cfg = config.get_filter_config()
+        proxy = filter_cfg.get("http_proxy") or None
+        if proxy:
+            return proxy
+    except Exception:
+        pass
     return os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY") or None
 
 

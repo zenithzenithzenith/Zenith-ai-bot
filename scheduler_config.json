@@ -1,9 +1,6 @@
 {
   "mode": "absolute",
-  "absolute_times": [
-    "09:00",
-    "21:00"
-  ],
+  "absolute_times": [],
   "interval_seconds": 7200,
-  "enabled": true
+  "enabled": false
 }

@@ -24,7 +24,21 @@ import push
 import feed_discovery as fd
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(BASE_DIR, ".env"))
+
+# 首次运行：.env 不存在则从 .env.example 自动复制（买家无需手动 copy）
+_env_path = os.path.join(BASE_DIR, ".env")
+if not os.path.exists(_env_path):
+    _example_path = os.path.join(BASE_DIR, ".env.example")
+    if os.path.exists(_example_path):
+        import shutil
+        shutil.copy2(_example_path, _env_path)
+        print("[首次运行] 已从 .env.example 自动创建 .env，请在控制台「系统设置」中填写 API Key")
+    else:
+        # .env.example 也不存在，创建空 .env 防止 load_dotenv 报错
+        open(_env_path, "w", encoding="utf-8").close()
+        print("[首次运行] 已创建空 .env，请在控制台「系统设置」中填写 API Key")
+
+load_dotenv(_env_path)
 
 # 配置文件日志写入 logs/agent.log (Bug 5 要求)
 logs_dir = os.path.join(BASE_DIR, "logs")
