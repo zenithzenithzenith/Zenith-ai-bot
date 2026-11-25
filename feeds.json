@@ -1,22 +1,74 @@
 [
   {
+    "name": "MiniMax Blog",
+    "type": "html",
+    "enabled": false,
+    "description": "MiniMax 官网中文博客 — 模型发布与研究（HTML 抓取，官方无 RSS）",
+    "url": "https://www.minimaxi.com/blog",
+    "selectors": {
+      "item": "a.no-underline.overflow-hidden[href^='/blog/']",
+      "title": "h3",
+      "link": "",
+      "date": "span"
+    }
+  },
+  {
+    "name": "Kimi Blog",
+    "type": "html",
+    "enabled": false,
+    "description": "月之暗面 Kimi 研究与模型博客 — 官网无 RSS，静态 HTML 可抓取",
+    "url": "https://www.kimi.ai/blog/",
+    "selectors": {
+      "item": "div.menu-card:not(.menu-card-hero)",
+      "title": "h4.card-title",
+      "link": "",
+      "date": "p.card-date"
+    }
+  },
+  {
+    "name": "Anthropic News",
+    "type": "html",
+    "enabled": false,
+    "description": "Claude / Anthropic 官方新闻 — 模型与公司新闻（HTML 抓取，官方无 RSS）",
+    "url": "https://www.anthropic.com/news",
+    "selectors": {
+      "item": "a[class*='KxYrHG__listItem']",
+      "title": "span[class*='title']",
+      "link": "",
+      "date": "time"
+    }
+  },
+  {
+    "name": "Grok News",
+    "type": "html",
+    "enabled": false,
+    "description": "xAI / Grok 官方新闻 — 模型与产品更新（HTML 抓取，官方无 RSS）",
+    "url": "https://x.ai/news",
+    "selectors": {
+      "item": "a[class*='group/card']",
+      "title": "h2, h3",
+      "link": "",
+      "date": "div[class*='text-primary/40']"
+    }
+  },
+  {
     "name": "OpenAI",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "OpenAI 官方博客 — GPT、DALL-E 及 AI 研究",
     "url": "https://openai.com/news/rss"
   },
   {
     "name": "Google AI Blog",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Google AI 博客 — Gemini、DeepMind 及 AI 研究",
     "url": "https://blog.google/technology/ai/rss/"
   },
   {
     "name": "Hugging Face Blog",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Hugging Face 博客 — 开源 ML 与 AI 模型",
     "url": "https://huggingface.co/blog/feed.xml"
   },
@@ -24,21 +76,21 @@
     "name": "arXiv cs.AI",
     "type": "rss",
     "enabled": true,
-    "description": "arXiv 人工智能论文 — 每日更新",
-    "url": "https://arxiv.org/rss/cs.AI",
-    "max_articles": 50
+    "description": "arXiv 人工智能论文日更 RSS",
+    "url": "https://rss.arxiv.org/rss/cs.AI",
+    "max_articles": 20
   },
   {
     "name": "Meta AI Newsroom",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Meta AI 新闻室 — LLaMA、FAIR 研究与 AI 动态",
     "url": "https://about.fb.com/news/feed/"
   },
   {
     "name": "TechCrunch AI",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "TechCrunch AI 分类 — 创业与行业新闻",
     "url": "https://techcrunch.com/category/artificial-intelligence/feed/"
   },
@@ -46,62 +98,62 @@
     "name": "The Verge AI",
     "type": "atom",
     "enabled": true,
-    "description": "The Verge AI 板块 — 消费科技与 AI 报道",
+    "description": "The Verge 人工智能频道 RSS",
     "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
   },
   {
     "name": "AWS ML Blog",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "AWS 机器学习博客 — 云端 AI/ML 服务与教程",
     "url": "https://aws.amazon.com/blogs/machine-learning/feed/"
   },
   {
     "name": "NVIDIA Blog",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "NVIDIA 博客 — GPU 计算、AI 硬件与研究",
     "url": "https://blogs.nvidia.com/feed/"
   },
   {
     "name": "VentureBeat AI",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "VentureBeat AI — 企业级 AI 与行业分析",
     "url": "https://venturebeat.com/category/ai/feed/"
   },
   {
     "name": "MIT Technology Review",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "MIT Technology Review — AI 研究与科技政策",
     "url": "https://www.technologyreview.com/feed/"
   },
   {
     "name": "AI News",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "AI News — 企业 AI、监管与行业趋势",
     "url": "https://artificialintelligence-news.com/feed/"
   },
   {
     "name": "BAIR Berkeley",
     "type": "atom",
-    "enabled": true,
+    "enabled": false,
     "description": "Berkeley AI Research 博客 — 前沿 AI 研究",
     "url": "https://bair.berkeley.edu/blog/feed.xml"
   },
   {
     "name": "ScienceDaily AI",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "ScienceDaily AI — 学术 AI 研究发现",
     "url": "https://www.sciencedaily.com/rss/computers_math/artificial_intelligence.xml"
   },
   {
     "name": "Ars Technica Tech",
     "type": "rss",
-    "enabled": true,
+    "enabled": false,
     "description": "Ars Technica — 科技行业、AI 安全与政策",
     "url": "https://feeds.arstechnica.com/arstechnica/technology-lab"
   },
@@ -209,5 +261,257 @@
     "enabled": false,
     "description": "IndieWire — 独立影视与行业新闻",
     "url": "https://www.indiewire.com/feed/"
+  },
+  {
+    "name": "Google DeepMind",
+    "type": "rss",
+    "enabled": true,
+    "description": "DeepMind 官方研究博客 RSS（Gemini 模型发布主渠道）",
+    "url": "https://deepmind.google/blog/rss.xml"
+  },
+  {
+    "name": "Anthropic News（非官方镜像）",
+    "type": "rss",
+    "enabled": true,
+    "description": "Anthropic 新闻页无官方 RSS；社区每小时抓取镜像",
+    "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml"
+  },
+  {
+    "name": "Claude Blog（非官方镜像）",
+    "type": "rss",
+    "enabled": true,
+    "description": "claude.com/blog 无官方 RSS；社区镜像",
+    "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_claude.xml"
+  },
+  {
+    "name": "Meta AI Blog（非官方镜像）",
+    "type": "rss",
+    "enabled": true,
+    "description": "ai.meta.com/blog 无官方 RSS；社区镜像",
+    "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_meta_ai.xml"
+  },
+  {
+    "name": "NVIDIA Developer",
+    "type": "atom",
+    "enabled": true,
+    "description": "NVIDIA 开发者技术博客 Atom",
+    "url": "https://developer.nvidia.com/blog/feed"
+  },
+  {
+    "name": "NVIDIA Newsroom",
+    "type": "rss",
+    "enabled": true,
+    "description": "NVIDIA 官方新闻稿 RSS",
+    "url": "https://nvidianews.nvidia.com/rss.xml"
+  },
+  {
+    "name": "GitHub Changelog",
+    "type": "atom",
+    "enabled": true,
+    "description": "GitHub 产品更新日志 RSS（含 Copilot）",
+    "url": "https://github.blog/changelog/feed/"
+  },
+  {
+    "name": "Hugging Face Forums",
+    "type": "rss",
+    "enabled": true,
+    "description": "Hugging Face 官方论坛最新帖 RSS",
+    "url": "https://discuss.huggingface.co/latest.rss"
+  },
+  {
+    "name": "量子位",
+    "type": "rss",
+    "enabled": true,
+    "description": "国内 AI 媒体官方 RSS",
+    "url": "https://www.qbitai.com/feed"
+  },
+  {
+    "name": "36氪",
+    "type": "rss",
+    "enabled": true,
+    "description": "国内科技创投媒体 RSS（含大量 AI 报道）",
+    "url": "https://36kr.com/feed-article"
+  },
+  {
+    "name": "InfoQ 中文",
+    "type": "rss",
+    "enabled": true,
+    "description": "中文软件与 AI 技术媒体 RSS",
+    "url": "https://www.infoq.cn/feed"
+  },
+  {
+    "name": "arXiv cs.CL",
+    "type": "rss",
+    "enabled": true,
+    "description": "arXiv 计算语言学 / LLM 论文日更 RSS",
+    "url": "https://rss.arxiv.org/rss/cs.CL"
+  },
+  {
+    "name": "Simon Willison",
+    "type": "atom",
+    "enabled": true,
+    "description": "LLM 工具与实践博客 Atom",
+    "url": "https://simonwillison.net/atom/everything/"
+  },
+  {
+    "name": "MIT Technology Review AI",
+    "type": "rss",
+    "enabled": true,
+    "description": "MIT TR 人工智能专题 RSS",
+    "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed"
+  },
+  {
+    "name": "AWS Machine Learning",
+    "type": "rss",
+    "enabled": true,
+    "description": "AWS 官方机器学习博客 RSS",
+    "url": "https://aws.amazon.com/blogs/machine-learning/feed/"
+  },
+  {
+    "name": "Google Research",
+    "type": "rss",
+    "enabled": true,
+    "description": "Google Research 官方博客 RSS",
+    "url": "https://research.google/blog/rss/"
+  },
+  {
+    "name": "Ahead of AI",
+    "type": "rss",
+    "enabled": true,
+    "description": "Sebastian Raschka 深度学习/LLM 专栏 RSS",
+    "url": "https://magazine.sebastianraschka.com/feed"
+  },
+  {
+    "name": "Last Week in AI",
+    "type": "rss",
+    "enabled": true,
+    "description": "AI 周报 RSS",
+    "url": "https://lastweekin.ai/feed"
+  },
+  {
+    "name": "InfoQ AI/ML",
+    "type": "rss",
+    "enabled": true,
+    "description": "InfoQ 英文 AI/ML/数据工程 RSS",
+    "url": "https://feed.infoq.com/ai-ml-data-eng/"
+  },
+  {
+    "name": "Google AI",
+    "type": "rss",
+    "enabled": true,
+    "description": "Google 官方 AI 专题博客 RSS",
+    "url": "https://blog.google/innovation-and-ai/technology/ai/rss/"
+  },
+  {
+    "name": "GitHub Blog",
+    "type": "atom",
+    "enabled": true,
+    "description": "GitHub 官方全站博客 RSS",
+    "url": "https://github.blog/feed/"
+  },
+  {
+    "name": "Anthropic Engineering（非官方镜像）",
+    "type": "rss",
+    "enabled": true,
+    "description": "Anthropic 工程博客无官方 RSS；社区镜像",
+    "url": "https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_engineering.xml"
+  },
+  {
+    "name": "Anthropic Python SDK",
+    "type": "atom",
+    "enabled": true,
+    "description": "Anthropic 官方 Python SDK Releases Atom",
+    "url": "https://github.com/anthropics/anthropic-sdk-python/releases.atom"
+  },
+  {
+    "name": "OpenAI Python SDK",
+    "type": "atom",
+    "enabled": true,
+    "description": "OpenAI 官方 Python SDK Releases Atom",
+    "url": "https://github.com/openai/openai-python/releases.atom"
+  },
+  {
+    "name": "文心一言（英文）",
+    "type": "rss",
+    "enabled": true,
+    "description": "百度文心官方博客英文 RSS，与中文源同步",
+    "url": "https://ernie.baidu.com/blog/index.xml"
+  },
+  {
+    "name": "小米 MiMo Code 提交",
+    "type": "atom",
+    "enabled": true,
+    "description": "MiMo-Code 仓库官方提交 Atom",
+    "url": "https://github.com/XiaomiMiMo/MiMo-Code/commits/main.atom"
+  },
+  {
+    "name": "NVIDIA 生成式 AI",
+    "type": "rss",
+    "enabled": true,
+    "description": "NVIDIA 官方博客「Generative AI」分类 RSS",
+    "url": "https://blogs.nvidia.com/blog/category/generative-ai/feed/"
+  },
+  {
+    "name": "Meta Newsroom",
+    "type": "rss",
+    "enabled": true,
+    "description": "Meta 官方新闻室 RSS（含 AI 产品发布）",
+    "url": "https://about.fb.com/news/feed/"
+  },
+  {
+    "name": "Google DeepMind（blog.google）",
+    "type": "rss",
+    "enabled": true,
+    "description": "blog.google 上的 DeepMind 专栏 RSS",
+    "url": "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/rss/"
+  },
+  {
+    "name": "Gemma",
+    "type": "rss",
+    "enabled": true,
+    "description": "无独立源，混在 Google 开发者博客，需按 Gemma 过滤",
+    "url": "https://developers.googleblog.com/rss/"
+  },
+  {
+    "name": "Gemini",
+    "type": "rss",
+    "enabled": true,
+    "description": "模型发布主源；产品向可再加 https://blog.google/products/gemini/rss/",
+    "url": "https://deepmind.google/blog/rss.xml"
+  },
+  {
+    "name": "GPT",
+    "type": "rss",
+    "enabled": true,
+    "description": "官方 News RSS；不要爬 HTML（易 403）",
+    "url": "https://openai.com/news/rss.xml"
+  },
+  {
+    "name": "文心一言",
+    "type": "rss",
+    "enabled": true,
+    "description": "官方博客 RSS，发模型才更新",
+    "url": "https://ernie.baidu.com/blog/zh/index.xml"
+  },
+  {
+    "name": "Grok",
+    "type": "html",
+    "enabled": true,
+    "description": "官网无 RSS；可能被 Cloudflare 拦截",
+    "url": "https://x.ai/news"
+  },
+  {
+    "name": "月之暗面 Kimi",
+    "type": "html",
+    "enabled": true,
+    "description": "官网无 RSS；Kimi 研究与模型博客",
+    "url": "https://www.kimi.ai/blog/"
+  },
+  {
+    "name": "MiniMax",
+    "type": "html",
+    "enabled": true,
+    "description": "官网无 RSS；中文博客，英文为 https://www.minimax.io/blog",
+    "url": "https://www.minimaxi.com/blog"
   }
 ]

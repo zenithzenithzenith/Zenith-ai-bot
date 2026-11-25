@@ -1,5 +1,5 @@
 {
-  "time_range_hours": 24,
+  "time_range_hours": 163,
   "exclude_rules": [
     "广告"
   ],
@@ -7,5 +7,11 @@
   "t1_min": 5,
   "t1_max": 20,
   "t2_min": 10,
-  "t2_max": 50
+  "t2_max": 50,
+  "max_article_age_hours": 163,
+  "interest_focus": "",
+  "exclude_topics": "广告",
+  "custom_t1_rule": "",
+  "custom_t2_rule": "",
+  "allow_no_time_articles": false
 }

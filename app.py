@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import logging
 import secrets
@@ -23,7 +24,11 @@ import ai_filter
 import push
 import feed_discovery as fd
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# PyInstaller 打包后指向 exe 所在目录，开发时指向源码目录
+if getattr(sys, 'frozen', False):
+    BASE_DIR = os.path.dirname(sys.executable)
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # 首次运行：.env 不存在则从 .env.example 自动复制（买家无需手动 copy）
 _env_path = os.path.join(BASE_DIR, ".env")
@@ -34,7 +39,6 @@ if not os.path.exists(_env_path):
         shutil.copy2(_example_path, _env_path)
         print("[首次运行] 已从 .env.example 自动创建 .env，请在控制台「系统设置」中填写 API Key")
     else:
-        # .env.example 也不存在，创建空 .env 防止 load_dotenv 报错
         open(_env_path, "w", encoding="utf-8").close()
         print("[首次运行] 已创建空 .env，请在控制台「系统设置」中填写 API Key")
 
@@ -50,7 +54,9 @@ file_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(messa
 
 root_logger = logging.getLogger()
 root_logger.setLevel(logging.INFO)
-if not any(isinstance(h, logging.FileHandler) for h in root_logger.handlers):
+# 必须精确匹配 agent.log 的 FileHandler，不能仅检查 isinstance(FileHandler)
+# 因为 main.py 可能已添加了 uvicorn.log 的 FileHandler，不能因此跳过 agent.log
+if not any(isinstance(h, logging.FileHandler) and getattr(h, 'baseFilename', '').endswith('agent.log') for h in root_logger.handlers):
     root_logger.addHandler(file_handler)
 
 logger = logging.getLogger("app")
@@ -132,7 +138,7 @@ async def _scheduled_run():
     run_id = f"run_{datetime.now().strftime('%Y%m%d_%H%M%S')}_auto"
     feeds = config.get_feeds()
     enabled_feeds = [f for f in feeds if f.get("enabled", True) is not False]
-    database.create_run(run_id, len(enabled_feeds))
+    database.create_run(run_id, len(enabled_feeds), model=config.get_llm_config().get("model", ""))
     logger.info(f"调度器：自动触发 {run_id}")
     await run_pipeline_task(run_id, enabled_feeds)
 
@@ -159,7 +165,9 @@ def _fix_zombie_runs():
 
 @asynccontextmanager
 async def lifespan(app):
-    """FastAPI 生命周期：启动调度器 + 修复僵尸，关闭时清理"""
+    """FastAPI 生命周期：初始化数据库 → 启动调度器 → 修复僵尸 → 关闭时清理"""
+    database.init_db()
+    logger.info("Database initialized successfully.")
     _fix_zombie_runs()
     cfg = _load_scheduler_config()
     _rebuild_scheduler_jobs(cfg)
@@ -298,18 +306,6 @@ async def auth_middleware(request: Request, call_next):
 
     # 其他路径（静态资源等）放行
     return await call_next(request)
-
-
-@app.on_event("startup")
-def startup_event():
-    database.init_db()
-    try:
-        with database.get_db() as conn:
-            conn.execute("UPDATE runs SET status='failed' WHERE status='running'")
-            conn.commit()
-    except Exception as e:
-        logger.warning(f"更新残留 running 状态失败: {e}")
-    logger.info("Database initialized successfully.")
 
 
 # ----------------- 任务 1-1：全局异常捕获 -----------------
@@ -548,6 +544,24 @@ def get_status():
             result["is_running"] = latest.get("status") == "running"
     except Exception as e:
         logger.warning(f"获取运行状态失败: {e}")
+
+    # 调度器状态（供前端倒计时同步使用）
+    try:
+        sched_cfg = _load_scheduler_config()
+        result["scheduler_enabled"] = sched_cfg.get("enabled", False)
+        next_run_ts = 0
+        for job in scheduler.get_jobs():
+            if job.id.startswith("auto_run_"):
+                next_fire = job.next_run_time
+                if next_fire:
+                    ts = next_fire.timestamp()
+                    if next_run_ts == 0 or ts < next_run_ts:
+                        next_run_ts = ts
+        result["scheduler_next_run"] = next_run_ts
+        result["server_time"] = datetime.now(timezone.utc).timestamp()
+    except Exception as e:
+        logger.warning(f"获取调度器状态失败: {e}")
+
     return result
 
 
@@ -603,6 +617,27 @@ def get_dedup():
 @app.post("/api/dedup/clear")
 def clear_dedup_route():
     """清空 dedup 表所有记录"""
+    cleared_count = database.clear_dedup()
+    return {"ok": True, "cleared": cleared_count}
+
+
+# ---------------- 去重库单条删除 / 清空（DELETE 方法）----------------
+@app.delete("/dedup")
+@app.delete("/api/dedup")
+def delete_dedup_record(url: str = ""):
+    """从去重库删除单条记录。url 缺失或不在库中时返回 404"""
+    if not url:
+        raise HTTPException(status_code=400, detail="url is required")
+    removed = database.remove_from_dedup(url)
+    if not removed:
+        raise HTTPException(status_code=404, detail="record not found in dedup library")
+    return {"ok": True, "removed": 1}
+
+
+@app.delete("/dedup/all")
+@app.delete("/api/dedup/all")
+def clear_dedup_all_route():
+    """清空去重库所有记录"""
     cleared_count = database.clear_dedup()
     return {"ok": True, "cleared": cleared_count}
 
@@ -673,7 +708,8 @@ def get_token_stats():
                 "run_id": r.get("run_id") or r.get("id", ""),
                 "created_at": r.get("created_at", ""),
                 "token_used": r.get("token_used") or 0,
-                "status": r.get("status", "done")
+                "status": r.get("status", "done"),
+                "model": r.get("model", ""),
             }
             for r in run_list
         ]
@@ -766,10 +802,27 @@ async def save_settings_api(payload: dict = Body(...)):
     with open(channels_file, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
 
+    # 同步更新 os.environ 和 .env 中的 WXPUSHER_ENABLED，防止 env 旧值覆盖 JSON
+    wx_enabled_val = bool(cfg["wxpusher"]["enabled"])
+    os.environ["WXPUSHER_ENABLED"] = "true" if wx_enabled_val else "false"
+
     llm = body.get("llm") if isinstance(body.get("llm"), dict) else {}
-    api_key = body.get("xiaomi_api_key") or llm.get("api_key")
-    base_url = body.get("api_base") or llm.get("base_url")
-    model = llm.get("model")
+    _MISSING = object()  # sentinel：区分"用户未传此字段"与"用户传了空字符串"
+    api_key = body.get("xiaomi_api_key", _MISSING)
+    if api_key is _MISSING:
+        api_key = llm.get("api_key", _MISSING)
+    base_url = body.get("api_base", _MISSING)
+    if base_url is _MISSING:
+        base_url = llm.get("base_url", _MISSING)
+    model = llm.get("model", _MISSING)
+
+    # 对非空字符串做 strip
+    if isinstance(model, str):
+        model = model.strip()
+    if isinstance(api_key, str):
+        api_key = api_key.strip()
+    if isinstance(base_url, str):
+        base_url = base_url.strip()
 
     env_file = os.path.join(BASE_DIR, ".env")
     env_lines = []
@@ -781,28 +834,33 @@ async def save_settings_api(payload: dict = Body(...)):
     model_saved = base_saved = key_saved = False
     for line in env_lines:
         if line.startswith("LLM_MODEL="):
-            if model:
+            if model is _MISSING:
+                # 用户未传 model → 保留原行
+                new_lines.append(line)
+            elif model:
                 new_lines.append(f"LLM_MODEL={model}\n")
                 model_saved = True
-            # model 为空 → 删除 LLM_MODEL 行，回退到 XIAOMI_MODEL
+            # model 为显式空串 → 删除 LLM_MODEL 行，回退到 XIAOMI_MODEL
         elif line.startswith("LLM_BASE_URL="):
-            if base_url:
+            if base_url is _MISSING:
+                new_lines.append(line)
+            elif base_url:
                 new_lines.append(f"LLM_BASE_URL={base_url}\n")
                 base_saved = True
-            # base_url 为空 → 删除 LLM_BASE_URL 行，回退到 XIAOMI_API_BASE
         elif line.startswith("LLM_API_KEY="):
-            if api_key and "****" not in str(api_key):
+            if api_key is _MISSING:
+                new_lines.append(line)
+            elif api_key and "****" not in str(api_key):
                 new_lines.append(f"LLM_API_KEY={api_key}\n")
                 key_saved = True
-            # api_key 为空或掩码 → 删除 LLM_API_KEY 行，回退到 XIAOMI_API_KEY
         else:
             new_lines.append(line)
 
-    if model and not model_saved:
+    if model and model is not _MISSING and not model_saved:
         new_lines.append(f"LLM_MODEL={model}\n")
-    if base_url and not base_saved:
+    if base_url and base_url is not _MISSING and not base_saved:
         new_lines.append(f"LLM_BASE_URL={base_url}\n")
-    if api_key and "****" not in str(api_key) and not key_saved:
+    if api_key and api_key is not _MISSING and "****" not in str(api_key) and not key_saved:
         new_lines.append(f"LLM_API_KEY={api_key}\n")
 
     with open(env_file, "w", encoding="utf-8") as f:
@@ -813,6 +871,8 @@ async def save_settings_api(payload: dict = Body(...)):
     # 清除可能已不在 .env 中的旧 LLM_* 变量，防止 os.environ 残留
     for _k in ("LLM_MODEL", "LLM_BASE_URL", "LLM_API_KEY"):
         os.environ.pop(_k, None)
+    # 同步 WXPUSHER_ENABLED 到 .env
+    _sync_env_var("WXPUSHER_ENABLED", "true" if wx_enabled_val else "false")
     _reload_dotenv(env_file, override=True, encoding="utf-8")
 
     proxy_val = body.get("http_proxy") or (body.get("filter", {}).get("http_proxy") if isinstance(body.get("filter"), dict) else None)
@@ -856,6 +916,38 @@ async def proxy_check_api(payload: dict = Body(...)):
 def get_feeds_config():
     """返回信源列表配置"""
     return config.get_feeds()
+
+
+@app.post("/feeds")
+@app.post("/api/feeds")
+def add_feed(payload: dict = Body(...)):
+    """添加单个信源"""
+    name = payload.get("name")
+    if not name:
+        raise HTTPException(status_code=400, detail="信源名称不能为空")
+    feeds = config.get_feeds()
+    for f in feeds:
+        if f.get("name") == name:
+            raise HTTPException(status_code=409, detail=f"信源名称 [{name}] 已存在")
+    new_feed = {
+        "name": name,
+        "type": payload.get("type", "rss"),
+        "enabled": payload.get("enabled", True),
+        "description": payload.get("description", ""),
+    }
+    if payload.get("url"):
+        new_feed["url"] = payload["url"]
+    if payload.get("route"):
+        new_feed["route"] = payload["route"]
+    if payload.get("selectors"):
+        new_feed["selectors"] = payload["selectors"]
+    if payload.get("max_articles"):
+        new_feed["max_articles"] = int(payload["max_articles"])
+    feeds.append(new_feed)
+    feeds_file = os.path.join(BASE_DIR, "feeds.json")
+    with open(feeds_file, "w", encoding="utf-8") as f:
+        json.dump(feeds, f, ensure_ascii=False, indent=2)
+    return {"ok": True, "feed": new_feed}
 
 
 @app.get("/api/filter-config")
@@ -946,6 +1038,12 @@ def patch_feed_config(feed_name: str, payload: dict = Body(...)):
                     f.pop("max_articles", None)
                 else:
                     f["max_articles"] = int(val)
+            if "selectors" in payload:
+                sel = payload["selectors"]
+                if sel is None or sel == "":
+                    f.pop("selectors", None)
+                elif isinstance(sel, dict):
+                    f["selectors"] = sel
             found = True
             break
     if not found:
@@ -953,6 +1051,20 @@ def patch_feed_config(feed_name: str, payload: dict = Body(...)):
     feeds_file = os.path.join(BASE_DIR, "feeds.json")
     with open(feeds_file, "w", encoding="utf-8") as f:
         json.dump(feeds, f, ensure_ascii=False, indent=2)
+    return {"ok": True}
+
+
+@app.delete("/feeds/{feed_name}")
+@app.delete("/api/feeds/{feed_name}")
+def delete_feed(feed_name: str):
+    """删除单个信源"""
+    feeds = config.get_feeds()
+    new_feeds = [f for f in feeds if f.get("name") != feed_name]
+    if len(new_feeds) == len(feeds):
+        raise HTTPException(status_code=404, detail="信源未找到")
+    feeds_file = os.path.join(BASE_DIR, "feeds.json")
+    with open(feeds_file, "w", encoding="utf-8") as f:
+        json.dump(new_feeds, f, ensure_ascii=False, indent=2)
     return {"ok": True}
 
 
@@ -1040,7 +1152,7 @@ async def discover_feeds_api(request: Request):
 
 @app.post("/api/filter-config/save")
 def save_filter_config(payload: dict = Body(...)):
-    """保存筛选偏好配置到 filter_config.json"""
+    """保存筛选偏好配置到 filter_config.json（自动同步键名映射）"""
     filter_file = os.path.join(BASE_DIR, "filter_config.json")
     existing = {}
     if os.path.exists(filter_file):
@@ -1050,6 +1162,24 @@ def save_filter_config(payload: dict = Body(...)):
         except Exception:
             pass
     existing.update(payload)
+
+    # 键名同步：exclude_topics（逗号分隔字符串）→ exclude_rules（数组）
+    if "exclude_topics" in payload:
+        raw = payload["exclude_topics"]
+        if isinstance(raw, str):
+            existing["exclude_rules"] = [x.strip() for x in raw.split(",") if x.strip()]
+        elif isinstance(raw, list):
+            existing["exclude_rules"] = raw
+        else:
+            existing["exclude_rules"] = []
+
+    # 键名同步：max_article_age_hours → time_range_hours
+    if "max_article_age_hours" in payload:
+        try:
+            existing["time_range_hours"] = int(payload["max_article_age_hours"])
+        except (ValueError, TypeError):
+            pass
+
     with open(filter_file, "w", encoding="utf-8") as f:
         json.dump(existing, f, ensure_ascii=False, indent=2)
     return {"ok": True}
@@ -1071,6 +1201,27 @@ def merge_unmask(new_data, old_data):
         return new_data
 
 
+def _sync_env_var(key: str, value: str):
+    """同步更新 .env 文件中的指定变量（不存在则追加）"""
+    env_file = os.path.join(BASE_DIR, ".env")
+    lines = []
+    if os.path.exists(env_file):
+        with open(env_file, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+    found = False
+    new_lines = []
+    for line in lines:
+        if line.strip().startswith(key + "="):
+            new_lines.append(f"{key}={value}\n")
+            found = True
+        else:
+            new_lines.append(line)
+    if not found:
+        new_lines.append(f"{key}={value}\n")
+    with open(env_file, "w", encoding="utf-8") as f:
+        f.writelines(new_lines)
+
+
 @app.post("/api/channels-config/save")
 def save_channels_config(payload: dict = Body(...)):
     """保存推送渠道配置到 channels_config.json（自动还原脱敏占位符）"""
@@ -1085,6 +1236,12 @@ def save_channels_config(payload: dict = Body(...)):
     merged = merge_unmask(payload, old_data)
     with open(channels_file, "w", encoding="utf-8") as f:
         json.dump(merged, f, ensure_ascii=False, indent=2)
+
+    # 同步更新 os.environ 和 .env 文件中的 WXPUSHER_ENABLED，防止 env 旧值覆盖 JSON
+    wx_enabled = bool(merged.get("wxpusher", {}).get("enabled", False))
+    os.environ["WXPUSHER_ENABLED"] = "true" if wx_enabled else "false"
+    _sync_env_var("WXPUSHER_ENABLED", "true" if wx_enabled else "false")
+
     return {"ok": True}
 
 
@@ -1401,6 +1558,31 @@ async def run_pipeline_task(run_id: str, feeds: list):
         raw_articles = fetch_result.get("articles", [])
         raw_count = fetch_result.get("raw_count", 0)
 
+        # 管线层强制：单信源篇数硬限（爬取层之后的第二道闸）
+        try:
+            _src_limits = {}
+            for _f in feeds:
+                _n = _f.get("name")
+                _m = _f.get("max_articles")
+                if _n and _m is not None:
+                    _src_limits[_n] = int(_m)
+            if _src_limits:
+                from collections import defaultdict as _ddict
+                _grouped = _ddict(list)
+                for _a in raw_articles:
+                    _grouped[_a.get("source_name", "Unknown")].append(_a)
+                _capped = []
+                for _src, _arts in _grouped.items():
+                    _lim = _src_limits.get(_src)
+                    if _lim is not None and len(_arts) > _lim:
+                        logger.warning(f"管线层硬限: [{_src}] {len(_arts)} → {_lim} 篇")
+                        _capped.extend(_arts[:_lim])
+                    else:
+                        _capped.extend(_arts)
+                raw_articles = _capped
+        except Exception as _e:
+            logger.warning(f"管线层硬限执行异常（不影响流程）: {_e}")
+
         if run_id in CANCELLED_RUNS:
             logger.info(f"Run {run_id} 爬取后被取消，退出")
             return
@@ -1465,7 +1647,7 @@ def start_run(background_tasks: BackgroundTasks):
     feeds = config.get_feeds()
     enabled_feeds = [f for f in feeds if f.get("enabled", True) is not False]
 
-    database.create_run(run_id, len(enabled_feeds))
+    database.create_run(run_id, len(enabled_feeds), model=config.get_llm_config().get("model", ""))
     background_tasks.add_task(run_pipeline_task, run_id, enabled_feeds)
 
     return {"run_id": run_id, "status": "running"}

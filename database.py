@@ -1,9 +1,14 @@
 import sqlite3
 import hashlib
+import sys
 from datetime import datetime, timezone
 import os
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ai_news_bot.db")
+# PyInstaller 打包后 __file__ 指向临时解压目录，必须用 sys.executable 定位 exe 所在路径
+if getattr(sys, 'frozen', False):
+    DB_PATH = os.path.join(os.path.dirname(sys.executable), "ai_news_bot.db")
+else:
+    DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ai_news_bot.db")
 
 
 def get_db():
@@ -40,6 +45,12 @@ def init_db():
         # 迁移：为 runs 表补充 limit_warnings 列
         try:
             cursor.execute("ALTER TABLE runs ADD COLUMN limit_warnings TEXT DEFAULT ''")
+        except Exception:
+            pass
+
+        # 迁移：为 runs 表补充 model 列（记录每次运行实际使用的 LLM 模型名）
+        try:
+            cursor.execute("ALTER TABLE runs ADD COLUMN model TEXT DEFAULT ''")
         except Exception:
             pass
 
@@ -140,15 +151,15 @@ def get_md5(text: str) -> str:
     return hashlib.md5(text.encode("utf-8")).hexdigest()
 
 
-def create_run(run_id: str, source_count: int):
+def create_run(run_id: str, source_count: int, model: str = ""):
     """创建一条运行记录，status=running"""
     created_at = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-        INSERT INTO runs (id, created_at, source_count, fetched_count, raw_count, filtered_count, t1_count, t2_count, token_used, status)
-        VALUES (?, ?, ?, 0, 0, 0, 0, 0, 0, 'running')
-        """, (run_id, created_at, source_count))
+        INSERT INTO runs (id, created_at, source_count, fetched_count, raw_count, filtered_count, t1_count, t2_count, token_used, status, model)
+        VALUES (?, ?, ?, 0, 0, 0, 0, 0, 0, 'running', ?)
+        """, (run_id, created_at, source_count, model))
         conn.commit()
 
 
@@ -203,7 +214,9 @@ def insert_article(article_dict: dict):
             run_id = excluded.run_id,
             title = excluded.title,
             published_at = excluded.published_at,
-            source_name = excluded.source_name
+            source_name = excluded.source_name,
+            tier = NULL,
+            summary = NULL
         """, (art_id, run_id, url, title, published_at, summary, tier, source_name, created_at))
         conn.commit()
 
@@ -242,7 +255,8 @@ def is_duplicate(url: str) -> bool:
 
 def add_to_dedup(url: str, title: str, tier: str = None):
     """加入去重库（使用 INSERT OR IGNORE 确保原子去重），包含 tier
-    T1 可升级已存在的 T2 记录（T1 优先级高于 T2）"""
+    T1 可升级已存在的 T2 记录（T1 优先级高于 T2）
+    已存在的记录会刷新 added_at 为本次运行时间，使去重库按最近运行排序"""
     url_hash = get_md5(url)
     added_at = datetime.now(timezone.utc).isoformat()
     with get_db() as conn:
@@ -251,6 +265,11 @@ def add_to_dedup(url: str, title: str, tier: str = None):
         INSERT OR IGNORE INTO dedup (url_hash, url, title, added_at, tier)
         VALUES (?, ?, ?, ?, ?)
         """, (url_hash, url, title, added_at, tier))
+        # 已存在记录刷新 added_at + title（保持 tier 升级逻辑不变）
+        cursor.execute(
+            "UPDATE dedup SET added_at = ?, title = ? WHERE url_hash = ? OR url = ?",
+            (added_at, title, url_hash, url)
+        )
         # T1 可以覆盖已有的 T2；T2 不覆盖 T1；任意 tier 覆盖 NULL/空串
         if tier:
             cursor.execute(
@@ -270,6 +289,16 @@ def clear_dedup() -> int:
         cursor.execute("DELETE FROM dedup")
         conn.commit()
         return count
+
+
+def remove_from_dedup(url: str) -> bool:
+    """从去重库移除单条记录，返回是否确实删除了一行（不存在返回 False）"""
+    url_hash = get_md5(url)
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM dedup WHERE url_hash = ? OR url = ?", (url_hash, url))
+        conn.commit()
+        return cursor.rowcount > 0
 
 
 def get_dedup_list() -> list[dict]:

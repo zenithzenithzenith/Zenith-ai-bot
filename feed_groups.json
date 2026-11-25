@@ -250,5 +250,163 @@
       }
     ],
     "updated_at": "2026-08-02 23:07:39"
+  },
+  {
+    "name": "AI信源组（新）",
+    "feeds": [
+      {
+        "name": "Google DeepMind",
+        "enabled": true
+      },
+      {
+        "name": "Anthropic News（非官方镜像）",
+        "enabled": true
+      },
+      {
+        "name": "Claude Blog（非官方镜像）",
+        "enabled": true
+      },
+      {
+        "name": "Meta AI Blog（非官方镜像）",
+        "enabled": true
+      },
+      {
+        "name": "NVIDIA Developer",
+        "enabled": true
+      },
+      {
+        "name": "NVIDIA Newsroom",
+        "enabled": true
+      },
+      {
+        "name": "GitHub Changelog",
+        "enabled": true
+      },
+      {
+        "name": "Hugging Face Forums",
+        "enabled": true
+      },
+      {
+        "name": "量子位",
+        "enabled": true
+      },
+      {
+        "name": "36氪",
+        "enabled": true
+      },
+      {
+        "name": "InfoQ 中文",
+        "enabled": true
+      },
+      {
+        "name": "arXiv cs.AI",
+        "enabled": true
+      },
+      {
+        "name": "arXiv cs.CL",
+        "enabled": true
+      },
+      {
+        "name": "Simon Willison",
+        "enabled": true
+      },
+      {
+        "name": "The Verge AI",
+        "enabled": true
+      },
+      {
+        "name": "MIT Technology Review AI",
+        "enabled": true
+      },
+      {
+        "name": "AWS Machine Learning",
+        "enabled": true
+      },
+      {
+        "name": "Google Research",
+        "enabled": true
+      },
+      {
+        "name": "Ahead of AI",
+        "enabled": true
+      },
+      {
+        "name": "Last Week in AI",
+        "enabled": true
+      },
+      {
+        "name": "InfoQ AI/ML",
+        "enabled": true
+      },
+      {
+        "name": "Google AI",
+        "enabled": true
+      },
+      {
+        "name": "GitHub Blog",
+        "enabled": true
+      },
+      {
+        "name": "Anthropic Engineering（非官方镜像）",
+        "enabled": true
+      },
+      {
+        "name": "Anthropic Python SDK",
+        "enabled": true
+      },
+      {
+        "name": "OpenAI Python SDK",
+        "enabled": true
+      },
+      {
+        "name": "文心一言（英文）",
+        "enabled": true
+      },
+      {
+        "name": "小米 MiMo Code 提交",
+        "enabled": true
+      },
+      {
+        "name": "NVIDIA 生成式 AI",
+        "enabled": true
+      },
+      {
+        "name": "Meta Newsroom",
+        "enabled": true
+      },
+      {
+        "name": "Google DeepMind（blog.google）",
+        "enabled": true
+      },
+      {
+        "name": "Gemma",
+        "enabled": true
+      },
+      {
+        "name": "Gemini",
+        "enabled": true
+      },
+      {
+        "name": "GPT",
+        "enabled": true
+      },
+      {
+        "name": "文心一言",
+        "enabled": true
+      },
+      {
+        "name": "Grok",
+        "enabled": true
+      },
+      {
+        "name": "月之暗面 Kimi",
+        "enabled": true
+      },
+      {
+        "name": "MiniMax",
+        "enabled": true
+      }
+    ],
+    "updated_at": "2026-08-28 00:29:16"
   }
 ]

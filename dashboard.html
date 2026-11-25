@@ -641,7 +641,7 @@
     ═══════════════════════════════════════════════════════ */
 
     /* ── 概览页面浮动光斑背景 ── */
-    #panel-overview { position: relative !important; }
+    #panel-overview { position: relative !important; overflow: hidden !important; }
     .ov-decor-orb {
       position: absolute !important;
       border-radius: 50% !important;
@@ -1954,7 +1954,7 @@
       border-radius: 12px !important;
       padding: 12px 16px !important;
       border: 1px solid rgba(27,111,255,0.07) !important;
-      transition: background 200ms ease !important;
+      transition: transform 300ms ease, background 300ms ease, box-shadow 300ms ease !important;
     }
     #feeds-list-container > .feed-row-item {
       border-radius: 12px !important;
@@ -1964,7 +1964,7 @@
     #history-stream > div:hover,
     #dedup-list-container > div:hover {
       background: rgba(27,111,255,0.04) !important;
-      transform: none !important;
+      transform: scale(1.01) !important;
     }
 
     /* details 展开组件 — Material 圆角 + 统一边框 */
@@ -1993,11 +1993,12 @@
     #dedup-list-container > div {
       border-radius: 12px !important;
       padding: 12px 16px !important;
-      transition: background 200ms ease !important;
+      transition: transform 300ms ease, background 300ms ease, box-shadow 300ms ease !important;
     }
     #history-stream > div:hover,
     #dedup-list-container > div:hover {
       background: rgba(27,111,255,0.04) !important;
+      transform: scale(1.01) !important;
     }
     details {
       border-radius: 12px !important;
@@ -2116,9 +2117,9 @@
     }
     /* ── m3-card-glow hover/active 已由 v8 规则接管，旧杀手规则已删除 ── */
 
-    /* ── 历史记录卡片 hover 微放大 ── */
+    /* ── 历史记录卡片 hover 微放大 — 300ms 过渡 ── */
     #panel-history .card-hover {
-      transition: transform 500ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 500ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+      transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1), background 300ms ease !important;
     }
     #panel-history .card-hover:hover {
       transform: scale(1.01) !important;
@@ -2140,11 +2141,11 @@
     /* ── 按钮按压反馈 — 全局去除 ── */
     .btn-press:active { transform: none !important; opacity: 1 !important; }
 
-    /* ── 列表项 hover ── */
+    /* ── 列表项 hover — 300ms 微放大 1.01 ── */
     #history-stream > div:hover,
     #dedup-list-container > div:hover {
-      background: transparent !important;
-      transform: none !important;
+      background: rgba(27,111,255,0.04) !important;
+      transform: scale(1.01) !important;
     }
     /* 信源管理列表项 — 500ms hover 微放大 1.01 */
     #feeds-list-container > .feed-row-item {
@@ -2183,7 +2184,7 @@
       border-top: none;
     }
     .feed-detail-panel.open {
-      max-height: 280px;
+      max-height: 600px;
       opacity: 1;
       padding: 16px;
       margin-top: 4px;
@@ -2861,7 +2862,7 @@
         inset 0 1px 0 rgba(255,255,255,0.35),
         inset 0 -1px 0 rgba(255,255,255,0.12) !important;
       position: relative !important;
-      overflow: hidden !important;
+      overflow: visible !important;
       transition:
         transform 750ms cubic-bezier(0.22, 1, 0.36, 1),
         box-shadow 750ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -3187,6 +3188,32 @@
     }
 
 
+    /* ── 运行计时器 ── */
+    @keyframes timer-pop-in {
+      0%   { opacity: 0; transform: scale(0.5) translateY(10px); }
+      60%  { opacity: 1; transform: scale(1.06) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    #run-timer-bar {
+      background: linear-gradient(135deg, rgba(59,130,246,0.72) 0%, rgba(27,111,255,0.58) 100%) !important;
+      border: 1px solid rgba(255,255,255,0.25) !important;
+      border-radius: 100px !important;
+      box-shadow: 0 4px 14px rgba(27,111,255,0.20) !important;
+      transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 900ms cubic-bezier(0.22, 1, 0.36, 1),
+                  background 300ms ease !important;
+      cursor: default;
+    }
+    #run-timer-bar:hover {
+      transform: translateY(-2px) scale(1.02) !important;
+      box-shadow: 0 6px 18px rgba(27,111,255,0.30),
+                  0 0 0 3px rgba(27,111,255,0.10) !important;
+      background: linear-gradient(135deg, rgba(59,130,246,0.82) 0%, rgba(27,111,255,0.68) 100%) !important;
+    }
+    #run-timer-bar.timer-pop {
+      animation: timer-pop-in 500ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
    </style>
 </head>
 <body class="bg-base text-slate-100 min-h-screen flex flex-col lg:flex-row overflow-x-hidden">
@@ -3504,6 +3531,12 @@
                 试运行
               </button>
             </div>
+            <!-- 运行计时器 -->
+            <div id="run-timer-bar" style="display:none;margin-top:10px;padding:10px 18px;align-items:center;justify-content:center;gap:8px;">
+              <svg style="width:15px;height:15px;color:#ffffff;animation:pulse 2s cubic-bezier(0.4,0,0.6,1) infinite;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span style="font-size:13px;font-family:'JetBrains Mono',ui-monospace,monospace;color:rgba(255,255,255,0.92);letter-spacing:0.03em;">运行中</span>
+              <span id="run-timer-value" style="font-size:14px;font-family:'JetBrains Mono',ui-monospace,monospace;font-weight:700;color:#ffffff;letter-spacing:0.02em;">00:00</span>
+            </div>
           </div>
 
           <!-- 底部迷你统计 -->
@@ -3772,6 +3805,7 @@
                 <option value="rss">RSS</option>
                 <option value="rsshub">RSSHub</option>
                 <option value="atom">ATOM</option>
+                <option value="html">HTML</option>
               </select>
             </div>
             <div class="flex-[2] min-w-[200px]">
@@ -3779,6 +3813,9 @@
             </div>
             <div class="flex-1 min-w-[150px]">
               <input type="text" id="feed-form-desc" placeholder="信源描述" class="w-full bg-overlay border border-default rounded px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-[var(--accent-blue)] transition-all">
+            </div>
+            <div id="feed-form-selectors-wrap" class="hidden flex-[3] min-w-[250px]">
+              <input type="text" id="feed-form-selectors" placeholder='HTML 选择器 JSON，如 {"item":"a[href]","title":"h3","date":"span"}' class="w-full bg-overlay border border-default rounded px-3 py-1.5 text-xs font-mono text-slate-200 outline-none focus:border-[var(--accent-blue)] transition-all">
             </div>
             <div class="flex items-center gap-2 ml-auto">
               <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white rounded px-4 py-1.5 text-xs font-semibold">确认</button>
@@ -4814,7 +4851,8 @@
         return await response.json();
       },
       async deleteDedupRecord(url) {
-        const response = await _apiFetch(`${API_BASE}/dedup?url=${encodeURIComponent(url)}`, {
+        // url 已在调用方 encodeURIComponent，此处直接拼接避免双重编码
+        const response = await _apiFetch(`${API_BASE}/dedup?url=${url}`, {
           method: 'DELETE',
           headers: authHeaders()
         });
@@ -5159,9 +5197,11 @@
         return `rgba(${r},${g},${b},${a})`;
       };
 
-      const isValid = Array.isArray(dataArray) && dataArray.filter(n => typeof n === 'number' && !isNaN(n)).length >= 2;
+      const isValid = Array.isArray(dataArray) && dataArray.filter(n => typeof n === 'number' && !isNaN(n)).length >= 1;
       if (!isValid) {
-        dataArray = [10, 14, 9, 16, 11, 15, 12];
+        // 无真实数据时清空图表，不显示假数据
+        svg.innerHTML = '';
+        return;
       }
 
       const n = dataArray.length;
@@ -5434,32 +5474,45 @@
           await fetchDashboardStats();
         }
 
-        // Live countdown sync
-        const schedulerEnabled = data.scheduler_enabled ?? false;
-        const nextRun = data.scheduler_next_run || data.next_run_time;
-        if (schedulerEnabled && nextRun) {
-          nextRunTimestamp = new Date(nextRun).getTime() / 1000;
-          startNextRunCountdown();
-        } else {
-          nextRunTimestamp = 0;
-        }
+        // Live countdown sync（仅在响应包含调度字段时更新，防止破坏已建立的倒计时）
+        if (data.scheduler_enabled !== undefined) {
+          const schedulerEnabled = data.scheduler_enabled;
+          const rawNextRun = data.scheduler_next_run || data.next_run_time || 0;
+          // 兼容 Unix 时间戳（秒）和 ISO 日期字符串
+          const newTs = rawNextRun > 1e12 ? rawNextRun / 1000 : (typeof rawNextRun === 'string' ? new Date(rawNextRun).getTime() / 1000 : rawNextRun);
 
-        const overviewNextRunEl = document.getElementById('overview-next-run');
-        const overviewCronEl = document.getElementById('overview-cron-text');
+          // 同步服务器时间偏差
+          if (data.server_time) {
+            serverTimeSkew = data.server_time - (Date.now() / 1000);
+          }
 
-        if (!schedulerEnabled) {
-          if (overviewNextRunEl) overviewNextRunEl.textContent = '未启用自动调度';
-          if (overviewCronEl) overviewCronEl.textContent = '自动调度已关闭';
-        } else if (nextRun) {
-          const d = new Date(nextRun);
-          const pad = n => String(n).padStart(2, '0');
-          if (overviewNextRunEl) overviewNextRunEl.textContent =
-            `${d.getHours()}时${pad(d.getMinutes())}分`;
-          if (overviewCronEl) overviewCronEl.textContent =
-            `时刻: ${pad(d.getHours())}:${pad(d.getMinutes())} (${d.getMonth()+1}-${d.getDate()})`;
-        } else {
-          if (overviewNextRunEl) overviewNextRunEl.textContent = '调度已启用，等待触发';
-          if (overviewCronEl) overviewCronEl.textContent = '等待首次触发';
+          if (schedulerEnabled && newTs > 0) {
+            // 仅当时间戳有变化时才重启倒计时（避免每次 fetchStatus 都 clear+restart）
+            if (Math.abs(newTs - nextRunTimestamp) > 1) {
+              nextRunTimestamp = newTs;
+              startNextRunCountdown();
+            }
+          } else if (!schedulerEnabled) {
+            nextRunTimestamp = 0;
+          }
+
+          const overviewNextRunEl = document.getElementById('overview-next-run');
+          const overviewCronEl = document.getElementById('overview-cron-text');
+
+          if (!schedulerEnabled) {
+            if (overviewNextRunEl) overviewNextRunEl.textContent = '未启用自动调度';
+            if (overviewCronEl) overviewCronEl.textContent = '自动调度已关闭';
+          } else if (newTs > 0) {
+            const d = new Date(newTs * 1000);
+            const pad = n => String(n).padStart(2, '0');
+            if (overviewNextRunEl) overviewNextRunEl.textContent =
+              `${d.getHours()}时${pad(d.getMinutes())}分`;
+            if (overviewCronEl) overviewCronEl.textContent =
+              `时刻: ${pad(d.getHours())}:${pad(d.getMinutes())} (${d.getMonth()+1}-${d.getDate()})`;
+          } else {
+            if (overviewNextRunEl) overviewNextRunEl.textContent = '调度已启用，等待触发';
+            if (overviewCronEl) overviewCronEl.textContent = '等待首次触发';
+          }
         }
 
         fetchRecentBriefs();
@@ -5487,7 +5540,7 @@
         const timestamps = recent.map(r => formatDateTime(r.run_id)).reverse();
         const pushedHistory = recent.map(r => ((r.t1_count || 0) + (r.t2_count || 0)) || (r.filtered_count || 0)).reverse();
         const tokensHistory = recent.map(r => (r.token_used || 0)).reverse();
-        const cronHistory = recent.map(r => ((r.t1_count || 0) + (r.t2_count || 0)) || 1).reverse();
+        const cronHistory = recent.map(r => r.status === 'done' || r.status === 'success' ? 1 : 0).reverse();
 
         // ── 绘制真实折线图（支持鼠标吸附光点与数据浮窗 Tooltip）──
         drawSparkline('chart-pushed-svg', pushedHistory, '#1B6FFF', timestamps);
@@ -5552,7 +5605,7 @@
           const tokenUsed = r.token_used || 0;
           return `<tr class="border-b border-default/40 hover:bg-white/[0.01]">
             <td class="px-4 py-2.5 font-mono text-slate-400">${escapeHtml(timeStr)}</td>
-            <td class="px-4 py-2.5 text-slate-300 font-mono">mimo-v2.5</td>
+            <td class="px-4 py-2.5 text-slate-300 font-mono">${escapeHtml(r.model || 'mimo-v2.5')}</td>
             <td class="px-4 py-2.5 text-right text-slate-400 font-mono">${tokenUsed.toLocaleString()}</td>
             <td class="px-4 py-2.5 text-right text-slate-400 font-mono">0</td>
             <td class="px-4 py-2.5 text-right font-semibold text-slate-200 font-mono">${tokenUsed.toLocaleString()}</td>
@@ -5646,6 +5699,26 @@
       const spinner = document.getElementById('overview-refresh-spinner');
       const statusTextEl = document.getElementById('overview-status-text');
       const summaryEl = document.getElementById('overview-last-run-summary');
+      const timerBar = document.getElementById('run-timer-bar');
+      const timerValue = document.getElementById('run-timer-value');
+
+      // 启动计时器
+      const runStartTime = Date.now();
+      if (timerBar) {
+        timerBar.style.display = 'flex';
+        timerBar.classList.remove('timer-pop');
+        void timerBar.offsetWidth;  // 强制 reflow 以重启动画
+        timerBar.classList.add('timer-pop');
+      }
+      if (timerValue) timerValue.textContent = '00:00';
+
+      function _updateTimer() {
+        if (!timerValue) return;
+        const elapsed = Math.floor((Date.now() - runStartTime) / 1000);
+        const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        const ss = String(elapsed % 60).padStart(2, '0');
+        timerValue.textContent = `${mm}:${ss}`;
+      }
 
       if (btn) {
         btn.disabled = true;
@@ -5662,6 +5735,7 @@
         const pollInterval = setInterval(async () => {
           try {
             const st = await ApiService.getRunStatus(runId);
+            _updateTimer();
             
             if (statusTextEl) {
               statusTextEl.innerHTML = `⏳ 正在爬取... 已抓取 ${st.raw_count || st.fetched_count || 0} 篇`;
@@ -5670,6 +5744,8 @@
 
             if (st.status === 'done' || st.status === 'cancelled') {
               clearInterval(pollInterval);
+              _updateTimer();
+              if (timerBar) { timerBar.style.display = 'none'; timerBar.classList.remove('timer-pop'); }
               if (btn) {
                 btn.disabled = false;
                 btn.classList.remove('opacity-50', 'pointer-events-none');
@@ -5680,7 +5756,10 @@
                   statusTextEl.innerHTML = `⛔ 任务已被取消`;
                   statusTextEl.className = 'text-xl font-bold text-amber-400';
                 } else {
-                  statusTextEl.innerHTML = `✅ 爬取完成：共 ${st.raw_count || st.fetched_count} 篇 → AI筛选后 ${st.filtered_count} 篇 (T1:${st.t1_count} / T2:${st.t2_count})`;
+                  const elapsed = Math.floor((Date.now() - runStartTime) / 1000);
+                  const em = String(Math.floor(elapsed / 60)).padStart(2, '0');
+                  const es = String(elapsed % 60).padStart(2, '0');
+                  statusTextEl.innerHTML = `✅ 爬取完成 (${em}:${es})：共 ${st.raw_count || st.fetched_count} 篇 → AI筛选后 ${st.filtered_count} 篇 (T1:${st.t1_count} / T2:${st.t2_count})`;
                   statusTextEl.className = 'text-xl font-bold text-emerald-400';
                 }
               }
@@ -5696,6 +5775,7 @@
 
             } else if (st.status === 'failed') {
               clearInterval(pollInterval);
+              if (timerBar) { timerBar.style.display = 'none'; timerBar.classList.remove('timer-pop'); }
               if (btn) {
                 btn.disabled = false;
                 btn.classList.remove('opacity-50', 'pointer-events-none');
@@ -5714,6 +5794,7 @@
         }, 3000);
 
       } catch (err) {
+        if (timerBar) { timerBar.style.display = 'none'; timerBar.classList.remove('timer-pop'); }
         if (btn) {
           btn.disabled = false;
           btn.classList.remove('opacity-50', 'pointer-events-none');
@@ -5976,6 +6057,7 @@
           let typeBadge = '';
           if (feed.type === 'rss') typeBadge = 'bg-orange-500/10 text-orange-400 border-orange-500/20';
           else if (feed.type === 'rsshub') typeBadge = 'bg-purple-500/10 text-purple-400 border-purple-500/20';
+          else if (feed.type === 'html') typeBadge = 'bg-teal-500/10 text-teal-400 border-teal-500/20';
           else typeBadge = 'bg-blue-500/10 text-blue-400 border-blue-500/20';
 
           const row = document.createElement('div');
@@ -5986,6 +6068,7 @@
           row.dataset.feedDesc = feed.description || '';
           row.dataset.feedType = feed.type;
           row.dataset.feedMaxArticles = feed.max_articles || '';
+          row.dataset.feedSelectors = feed.selectors ? JSON.stringify(feed.selectors) : '';
           row.innerHTML = `
             <div class="flex items-center gap-3">
               <!-- Custom switch toggle -->
@@ -6021,7 +6104,7 @@
                 </div>
                 <div>
                   <div class="detail-label">信源类型</div>
-                  <input type="text" class="detail-input detail-type" value="${feed.type}" placeholder="rss / rsshub / atom" disabled style="opacity:0.5;cursor:not-allowed">
+                  <input type="text" class="detail-input detail-type" value="${feed.type}" placeholder="rss / rsshub / atom / html" disabled style="opacity:0.5;cursor:not-allowed">
                 </div>
               </div>
               <div>
@@ -6039,6 +6122,12 @@
                   <p class="text-[10px] text-slate-500 mt-1">限制该信源送入 AI 筛选的最大篇数，超出部分仅入库不推送</p>
                 </div>
               </div>
+              ${feed.type === 'html' ? `
+              <div>
+                <div class="detail-label">HTML 选择器配置（JSON）</div>
+                <textarea rows="5" class="detail-input detail-selectors w-full font-mono text-[11px] resize-y" placeholder='{"item":"a.no-underline[href^=\"/blog/\"]","title":"h3","link":"","date":"span"}'>${escapeHtml(JSON.stringify(feed.selectors || {}))}</textarea>
+                <p class="text-[10px] text-slate-500 mt-1">item=卡片容器、title=标题元素、link=链接元素(可选)、date=日期元素(可选)。修改后点保存。</p>
+              </div>` : ''}
               <div class="flex items-center justify-end gap-2 pt-1">
                 <button class="btn-cancel-feed" onclick="collapseFeedDetail(this)">取消</button>
                 <button class="btn-save-feed" onclick="saveFeedDetail(this)">保存修改</button>
@@ -6129,6 +6218,20 @@
       } else {
         body.url = newUrl;
       }
+      if (feedType === 'html') {
+        const selEl = panel.querySelector('.detail-selectors');
+        if (selEl) {
+          const selVal = selEl.value.trim();
+          if (selVal) {
+            try {
+              const parsed = JSON.parse(selVal);
+              if (parsed && typeof parsed === 'object') body.selectors = parsed;
+            } catch (err) {
+              showToast('HTML 选择器 JSON 格式有误，未保存选择器', 'error');
+            }
+          }
+        }
+      }
       if (newMaxArt) body.max_articles = parseInt(newMaxArt, 10);
 
       try {
@@ -6196,13 +6299,25 @@
     function adjustFeedFormLabels() {
       const type = document.getElementById('feed-form-type').value;
       const input = document.getElementById('feed-form-url');
+      const selWrap = document.getElementById('feed-form-selectors-wrap');
 
       if (type === 'rsshub') {
         input.placeholder = "RSSHub 路由路径 (例如: /anthropic/news)";
       } else if (type === 'atom') {
         input.placeholder = "GitHub Atom 订阅 URL";
+      } else if (type === 'html') {
+        input.placeholder = "HTML 页面 URL (例如: https://www.minimaxi.com/blog)";
       } else {
         input.placeholder = "RSS 订阅 URL";
+      }
+
+      // HTML 类型时显示选择器输入框
+      if (selWrap) {
+        if (type === 'html') {
+          selWrap.classList.remove('hidden');
+        } else {
+          selWrap.classList.add('hidden');
+        }
       }
     }
 
@@ -6225,6 +6340,19 @@
         feedBody.route = urlValue;
       } else {
         feedBody.url = urlValue;
+      }
+
+      // HTML 类型：提交选择器配置
+      if (type === 'html') {
+        const selVal = document.getElementById('feed-form-selectors')?.value.trim() || '';
+        if (selVal) {
+          try {
+            const parsed = JSON.parse(selVal);
+            if (parsed && typeof parsed === 'object') feedBody.selectors = parsed;
+          } catch (err) {
+            showToast('HTML 选择器 JSON 格式有误，将不保存选择器', 'warning');
+          }
+        }
       }
 
       try {
@@ -6770,12 +6898,14 @@
           dedupList.forEach((record, index) => {
             const row = document.createElement('div');
             row.className = `flex items-center justify-between py-2 border-b border-subtle h-16 hover:bg-white/[0.01] px-4 rounded transition-all`;
+            const safeUrl = record.url ? encodeURIComponent(record.url) : '';
+            // data-url 用于删除时按 URL 定位，避免 index 错位
+            row.setAttribute('data-url', safeUrl);
 
             let badgeStyle = record.tier === 'T1'
               ? 'tag-t1'
               : 'tag-t2';
 
-            const safeUrl = record.url ? encodeURIComponent(record.url) : '';
             row.innerHTML = `
               <div class="flex items-center gap-3 flex-1 min-w-0">
                 <span class="text-xs font-bold px-1.5 py-0.5 rounded shrink-0 ${badgeStyle}">${record.tier || 'T2'}</span>
@@ -6791,7 +6921,7 @@
                 <a href=\"${record.url||'#'}\" target=\"_blank\" class=\"p-2 border border-slate-800 hover:bg-slate-800 rounded text-slate-400 hover:text-slate-200 btn-press transition-all\" title=\"在新标签打开文章\">
                   <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
                 </a>
-                <button onclick=\"deleteDedupRecord('${safeUrl}', ${index})\" class=\"p-2 border border-slate-800 hover:bg-slate-800 rounded text-slate-400 hover:text-red-400 btn-press transition-all\" title=\"删除记录\">
+                <button onclick="deleteDedupRecord('${safeUrl}')" class=\"p-2 border border-slate-800 hover:bg-slate-800 rounded text-slate-400 hover:text-red-400 btn-press transition-all\" title=\"删除记录\">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
@@ -6835,23 +6965,29 @@
       }
     }
 
-    async function deleteDedupRecord(url, localIndex) {
+    async function deleteDedupRecord(url) {
       try {
-        const response = await _apiFetch(`${API_BASE}/dedup?url=${encodeURIComponent(url)}`, {
+        // url 已在 onclick 中 encodeURIComponent，此处直接拼接避免双重编码
+        const response = await _apiFetch(`${API_BASE}/dedup?url=${url}`, {
           method: 'DELETE',
           headers: authHeaders()
         });
         if (!response.ok) throw new Error("HTTP " + response.status);
 
-        dedupList.splice(localIndex, 1);
-        dedupTotal = Math.max(0, dedupTotal - 1);
+        // 按 URL 定位移除（不用 index，避免多次删除后索引错位）
+        const row = document.querySelector(`#dedup-list-container > div[data-url="${url}"]`);
+        if (row) {
+          animateRemoveRow(row);
+        }
 
-        const container = document.getElementById('dedup-list-container');
-        const rows = container.querySelectorAll(':scope > div');
-        if (rows[localIndex]) {
-          animateRemoveRow(rows[localIndex], () => {
-            document.getElementById('dedup-total-count').textContent = dedupTotal;
-          });
+        dedupList = dedupList.filter(r => r.url !== decodeURIComponent(url));
+        dedupTotal = Math.max(0, dedupTotal - 1);
+        document.getElementById('dedup-total-count').textContent = dedupTotal;
+        const totalPages = Math.ceil(dedupTotal / dedupLimit) || 1;
+        document.getElementById('dedup-page-info').textContent = `第 ${Math.min(dedupPage, totalPages)} / ${totalPages} 页，共 ${dedupTotal} 条记录`;
+        document.getElementById('btn-dedup-next').disabled = dedupPage >= totalPages;
+        if (dedupPage > totalPages) {
+          fetchDedup(totalPages);
         }
 
         showToast("已从去重库移除，下次运行将重新评估该文章", "success");
@@ -6889,7 +7025,8 @@
 
     async function unlockDeduplicationDirect(url) {
       try {
-        const response = await _apiFetch(`${API_BASE}/dedup?url=${encodeURIComponent(url)}`, {
+        // url 已在调用处 encodeURIComponent，此处直接拼接避免双重编码
+        const response = await _apiFetch(`${API_BASE}/dedup?url=${url}`, {
           method: 'DELETE',
           headers: authHeaders()
         });
@@ -8078,6 +8215,9 @@
           if (type === 'rsshub' || route) feedObj.route = route || url;
           else feedObj.url = url;
           if (maxArt) feedObj.max_articles = parseInt(maxArt, 10);
+          if (type === 'html' && row.dataset.feedSelectors) {
+            try { feedObj.selectors = JSON.parse(row.dataset.feedSelectors); } catch (e) {}
+          }
           feeds.push(feedObj);
         });
 
@@ -8553,7 +8693,11 @@
         row.dataset.feedDesc = feed.description || '';
         row.dataset.feedType = feed.type || 'rss';
 
-        const typeBadge = feed.type === 'atom' ? 'border-amber-500/40 text-amber-400' : 'border-emerald-500/40 text-emerald-400';
+        const typeBadge = (feed.type === 'html')
+          ? 'border-teal-500/40 text-teal-400'
+          : (feed.type === 'atom')
+          ? 'border-amber-500/40 text-amber-400'
+          : 'border-emerald-500/40 text-emerald-400';
 
         row.innerHTML = `
           <div class="flex items-center gap-3">

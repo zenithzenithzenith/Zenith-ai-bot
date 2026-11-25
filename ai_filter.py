@@ -240,7 +240,8 @@ async def run_ai_filter(articles: list[dict], run_id: str, override_filter_cfg: 
     ]
 
     tier_preference = filter_cfg.get("tier_rules") or filter_cfg.get("filter_preferences", "")
-    logger.info(f"开始第一步（AI 剔除 + T1/T2 分档），剔除规则: {exclude_rules}，用户偏好: '{tier_preference}'")
+    interest_focus = (filter_cfg.get("interest_focus") or "").strip()
+    logger.info(f"开始第一步（AI 剔除 + T1/T2 分档），剔除规则: {exclude_rules}，关注领域: '{interest_focus}'，用户偏好: '{tier_preference}'")
 
     batch_size = 50
 
@@ -251,9 +252,10 @@ async def run_ai_filter(articles: list[dict], run_id: str, override_filter_cfg: 
             {"id": a["id"], "title": a["title"], "snippet": a.get("content_snippet", "")[:300]}
             for a in batch
         ]
-        sys_prompt = "你是一个专业的资讯筛选与分类助手。请根据剔除规则和用户偏好，将文章分为 T1、T2 或 EXCLUDED 三类，返回 JSON。"
+        sys_prompt = "你是一个专业的资讯筛选与分类助手。请根据剔除规则、关注领域和用户偏好，将文章分为 T1、T2 或 EXCLUDED 三类，返回 JSON。"
         rules_text = f"\n剔除规则：{json.dumps(exclude_rules, ensure_ascii=False)}" if exclude_rules else ""
-        user_prompt = f"""请将以下文章分为 T1（重要/值得优先阅读）、T2（一般资讯）或 EXCLUDED（应剔除）三类。{rules_text}
+        focus_text = f"\n关注重点领域：{interest_focus}\n与关注领域高度相关的文章应优先归为 T1。" if interest_focus else ""
+        user_prompt = f"""请将以下文章分为 T1（重要/值得优先阅读）、T2（一般资讯）或 EXCLUDED（应剔除）三类。{rules_text}{focus_text}
 若提供了剔除规则，符合规则的文章标记为 EXCLUDED；规则之外的文章一律保留，不得自行扩大剔除范围。
 若未提供剔除规则，所有文章只能分为 T1 或 T2，不得使用 EXCLUDED。
 用户偏好：{tier_preference}
@@ -315,6 +317,31 @@ async def run_ai_filter(articles: list[dict], run_id: str, override_filter_cfg: 
     if not classified_articles:
         database.update_run(run_id, token_used=total_tokens, filtered_count=0, t1_count=0, t2_count=0)
         return []
+
+    # ==================== 安全闸：Step 1 后单信源硬顶 ====================
+    # 再次强制执行单信源上限，防止任何代码路径绕过预截断
+    if source_limits:
+        hc_by_source: dict[str, list] = defaultdict(list)
+        for a in classified_articles:
+            hc_by_source[a.get("source_name", "Unknown")].append(a)
+        hc_kept: list[dict] = []
+        hc_removed = 0
+        for src, arts in hc_by_source.items():
+            lim = source_limits.get(src)
+            if lim is not None and len(arts) > lim:
+                hc_kept.extend(arts[:lim])
+                hc_removed += len(arts) - lim
+                logger.warning(f"安全闸: 信源 [{src}] Step1 后 {len(arts)} 篇，硬限 {lim}，截断 {len(arts) - lim} 篇")
+                for excess in arts[lim:]:
+                    database.update_article(excess["id"], tier=None, summary="")
+            else:
+                hc_kept.extend(arts)
+        if hc_removed > 0:
+            logger.warning(f"安全闸: 共截断 {hc_removed} 篇超出单信源硬限的文章")
+            classified_articles = hc_kept
+            if not classified_articles:
+                database.update_run(run_id, token_used=total_tokens, filtered_count=0, t1_count=0, t2_count=0)
+                return []
 
     # ==================== 第二步：信源均衡截断（纯算法） ====================
     t1_min = filter_cfg.get("t1_min")
@@ -421,11 +448,15 @@ async def run_ai_filter(articles: list[dict], run_id: str, override_filter_cfg: 
 
     # ==================== 更新数据库 ====================
     # 全量 classified_articles 都写入 DB（含被截断的，供用户回看）
-    # 被截断的文章没有经过摘要生成，用标题前50字作为默认摘要
+    # 被 Step 2 截断的文章 tier 置空（不推送，不出现在筛选视图）
     for a in classified_articles:
         if not a.get("summary"):
             a["summary"] = a.get("title", "")[:50]
-        database.update_article(a["id"], tier=a.get("tier", "T2"), summary=a.get("summary", ""))
+        if a.get("_truncated"):
+            # Step 2 截断：DB 中 tier 置空，仅保留记录供回看
+            database.update_article(a["id"], tier=None, summary=a.get("summary", ""))
+        else:
+            database.update_article(a["id"], tier=a.get("tier", "T2"), summary=a.get("summary", ""))
 
     # active 中 T1/T2 计数（推送用）
     active_t1 = len([a for a in active_articles if a.get("tier") == "T1"])
@@ -451,5 +482,30 @@ async def run_ai_filter(articles: list[dict], run_id: str, override_filter_cfg: 
     )
     if limit_warnings:
         logger.warning(f"篇数限制提醒: {limit_warnings}")
+
+    # ==================== 最终安全闸：推送前单信源硬限 ====================
+    if source_limits:
+        final_by_source: dict[str, list] = defaultdict(list)
+        for a in active_articles:
+            final_by_source[a.get("source_name", "Unknown")].append(a)
+        final_kept: list[dict] = []
+        final_removed = 0
+        for src, arts in final_by_source.items():
+            lim = source_limits.get(src)
+            if lim is not None and len(arts) > lim:
+                final_kept.extend(arts[:lim])
+                final_removed += len(arts) - lim
+                logger.warning(f"最终安全闸: 信源 [{src}] 推送前 {len(arts)} 篇，硬限 {lim}，截断 {len(arts) - lim} 篇")
+                for excess in arts[lim:]:
+                    database.update_article(excess["id"], tier=None, summary="")
+            else:
+                final_kept.extend(arts)
+        if final_removed > 0:
+            logger.warning(f"最终安全闸: 共截断 {final_removed} 篇，推送 {len(final_kept)} 篇")
+            active_articles = final_kept
+            # 重新计算计数
+            active_t1 = len([a for a in active_articles if a.get("tier") == "T1"])
+            active_t2 = len([a for a in active_articles if a.get("tier") == "T2"])
+            database.update_run(run_id, filtered_count=len(active_articles), t1_count=active_t1, t2_count=active_t2)
 
     return active_articles

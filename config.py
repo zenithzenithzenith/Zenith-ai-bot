@@ -1,8 +1,13 @@
 import json
 import os
+import sys
 from dotenv import load_dotenv
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# PyInstaller 打包后指向 exe 所在目录，开发时指向源码目录
+if getattr(sys, 'frozen', False):
+    BASE_DIR = os.path.dirname(sys.executable)
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # 加载 .env 环境变量
 env_file = os.path.join(BASE_DIR, ".env")
@@ -85,6 +90,13 @@ def get_filter_config() -> dict:
         "t1_max": data.get("t1_max"),
         "t2_min": data.get("t2_min"),
         "t2_max": data.get("t2_max"),
+        # ── 以下为 Dashboard 回显 + pipeline 使用 ──
+        "interest_focus": data.get("interest_focus", ""),
+        "exclude_topics": ", ".join(exclude_rules) if isinstance(exclude_rules, list) else str(exclude_rules or ""),
+        "custom_t1_rule": data.get("custom_t1_rule", ""),
+        "custom_t2_rule": data.get("custom_t2_rule", ""),
+        "max_article_age_hours": data.get("max_article_age_hours", time_range_hours),
+        "allow_no_time_articles": data.get("allow_no_time_articles", False),
     }
 
 
@@ -125,17 +137,22 @@ def get_wxpusher_config() -> dict:
 
 
 def is_wxpusher_enabled() -> bool:
-    """判断 WxPusher 是否启用"""
-    env_val = os.getenv("WXPUSHER_ENABLED")
-    if env_val is not None:
-        return env_val.strip().lower() in ("true", "1", "yes")
-
+    """判断 WxPusher 是否启用（JSON 配置优先，env 仅作兜底）"""
+    # 1. 先查 JSON 配置文件（UI 保存的值优先）
     channels_file = os.path.join(BASE_DIR, "channels_config.json")
     if os.path.exists(channels_file):
         try:
             with open(channels_file, "r", encoding="utf-8") as f:
                 ch_data = json.load(f)
-                return bool(ch_data.get("wxpusher", {}).get("enabled", False))
+                json_enabled = ch_data.get("wxpusher", {}).get("enabled", None)
+                if json_enabled is not None:
+                    return bool(json_enabled)
         except Exception:
             pass
+
+    # 2. JSON 没有明确配置时，回退到 env 变量
+    env_val = os.getenv("WXPUSHER_ENABLED")
+    if env_val is not None:
+        return env_val.strip().lower() in ("true", "1", "yes")
+
     return False
