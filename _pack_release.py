@@ -11,8 +11,8 @@ def main():
         os.remove(output)
 
     include_ext = {".py", ".html", ".bat", ".json", ".txt", ".js", ".example", ".md", ".png", ".jpg", ".jpeg", ".webp"}
-    exclude_dirs = {".venv", "__pycache__", ".git", ".temp", "logs", "scratch", ".zcode", "skills"}
-    exclude_files = {".env", "ai_news_bot.db", "bot_data.db", "views.json", ".gitignore", "ai_news_bot_release.zip", "make_release.bat", "_pack_release.py", "scheduler_config.json", "feed_groups.json"}
+    exclude_dirs = {".venv", ".venv312", "build", "dist", "__pycache__", ".git", ".temp", "logs", "scratch", ".zcode", "skills"}
+    exclude_files = {".env", "ai_news_bot.db", "bot_data.db", "activation_code.txt", "views.json", ".gitignore", "ai_news_bot_release.zip", "make_release.bat", "_pack_release.py", "scheduler_config.json", "feed_groups.json"}
 
     z = zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED)
     count = 0

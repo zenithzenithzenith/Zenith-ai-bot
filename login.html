@@ -1302,7 +1302,11 @@
       window._masterKey = key;
       setBtnLoading('verify-btn', 'verify-spinner', true);
       try {
-        const res = await fetch(`${API_BASE}/api/admin/codes/list?master_key=${encodeURIComponent(key)}`);
+        const res = await fetch(`${API_BASE}/api/admin/codes/list`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Master-Key': key },
+          body: '{}'
+        });
         const data = await res.json();
         if (data.ok) {
           document.getElementById('admin-auth-section').style.display = 'none';
@@ -1334,7 +1338,11 @@
 
     async function refreshCodeList() {
       try {
-        const res = await fetch(`${API_BASE}/api/admin/codes/list?master_key=${encodeURIComponent(window._masterKey)}`);
+        const res = await fetch(`${API_BASE}/api/admin/codes/list`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Master-Key': window._masterKey || '' },
+          body: '{}'
+        });
         const data = await res.json();
         if (data.ok) renderCodeList(data.codes);
       } catch(e) { console.error('refresh error', e); }

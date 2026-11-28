@@ -13,15 +13,15 @@ This script:
 import os
 import sys
 import sqlite3
-import random
+import secrets
 import string
 from datetime import datetime, timezone
 
 
 def generate_code() -> str:
     chars = string.ascii_uppercase + string.digits
-    part1 = ''.join(random.choices(chars, k=4))
-    part2 = ''.join(random.choices(chars, k=4))
+    part1 = ''.join(secrets.choice(chars) for _ in range(4))
+    part2 = ''.join(secrets.choice(chars) for _ in range(4))
     return f"ZENITH-{part1}-{part2}"
 
 

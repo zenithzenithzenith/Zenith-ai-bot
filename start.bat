@@ -69,7 +69,7 @@ echo.
 REM 3. 后台等待后端就绪后自动打开浏览器
 start "" /b "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -InputFormat None -Command "$deadline=[DateTime]::UtcNow.AddSeconds(30); while([DateTime]::UtcNow -lt $deadline){ try { $r=[System.Net.HttpWebRequest]::Create('%URL%/openapi.json'); $r.Timeout=1000; $r.Proxy=$null; $resp=$r.GetResponse(); $sr=[IO.StreamReader]::new($resp.GetResponseStream(),[Text.Encoding]::UTF8); $j=$sr.ReadToEnd()|ConvertFrom-Json; $sr.Dispose(); $resp.Dispose(); if($j.info.title -eq 'AI News Bot Backend'){ Start-Process '%URL%/'; break } } catch {}; Start-Sleep -Milliseconds 400 }"
 
-"%PYTHON%" -u -X utf8 -m uvicorn app:app --host 0.0.0.0 --port %PORT% --log-level info
+"%PYTHON%" -u -X utf8 -m uvicorn app:app --host 127.0.0.1 --port %PORT% --log-level info
 set "EXIT_CODE=%errorlevel%"
 if not "%EXIT_CODE%"=="0" (
     echo.

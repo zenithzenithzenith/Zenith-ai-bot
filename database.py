@@ -1,5 +1,7 @@
 import sqlite3
 import hashlib
+import hmac
+import secrets
 import sys
 from datetime import datetime, timezone
 import os
@@ -423,8 +425,36 @@ def increment_total_tokens(amount: int) -> None:
 # ══════════════════════════════════════════════════════════
 
 def hash_password(pwd: str) -> str:
-    """使用 SHA-256 对密码进行哈希"""
-    return hashlib.sha256(pwd.encode("utf-8")).hexdigest()
+    """使用加盐 PBKDF2-SHA256 对密码进行哈希"""
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", pwd.encode("utf-8"), salt.encode("utf-8"), 200_000)
+    return f"pbkdf2_sha256${salt}${dk.hex()}"
+
+
+def verify_password(pwd: str, stored_hash: str) -> tuple[bool, bool]:
+    """校验密码，返回 (是否匹配, 是否需要升级为加盐 PBKDF2 哈希)"""
+    if not stored_hash:
+        return False, False
+    if stored_hash.startswith("pbkdf2_sha256$"):
+        parts = stored_hash.split("$", 2)
+        if len(parts) != 3:
+            return False, False
+        _, salt, expected_hex = parts
+        dk = hashlib.pbkdf2_hmac("sha256", pwd.encode("utf-8"), salt.encode("utf-8"), 200_000)
+        return hmac.compare_digest(dk.hex(), expected_hex), False
+    # 兼容旧版无盐 SHA-256 哈希，匹配后提示调用方自动升级
+    legacy = hashlib.sha256(pwd.encode("utf-8")).hexdigest()
+    return hmac.compare_digest(legacy, stored_hash), True
+
+
+def update_user_password_hash(username: str, new_hash: str) -> None:
+    """更新用户密码哈希（用于旧密码无缝升级）"""
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE username = ?",
+            (new_hash, username),
+        )
+        conn.commit()
 
 
 def create_user(username: str, password_hash: str) -> None:

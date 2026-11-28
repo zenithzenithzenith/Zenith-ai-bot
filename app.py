@@ -1,11 +1,13 @@
 import os
 import sys
 import json
+import hmac
+import time
 import logging
 import secrets
 import string
-import random
 import socket
+from collections import defaultdict
 from urllib.parse import urlparse
 from datetime import datetime, timezone, timedelta
 from contextlib import asynccontextmanager
@@ -182,10 +184,10 @@ async def lifespan(app):
 
 app = FastAPI(title="AI News Bot Backend", lifespan=lifespan)
 
-# 允许跨域（CORS 全开，本地开发用）
+# 仅允许本机来源跨域，避免外部站点携带凭证调用本地服务
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r"^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -193,15 +195,56 @@ app.add_middleware(
 
 
 # ══════════════════════════════════════════════════════════
-#  认证辅助函数
+#  认证辅助函数 & 速率限制
 # ══════════════════════════════════════════════════════════
 
 SESSION_TTL_DAYS = 7
+_AUTH_FAIL_WINDOW_SEC = 300
+_AUTH_FAIL_MAX_ATTEMPTS = 15
+_auth_failures: dict[str, list[float]] = defaultdict(list)
+
+
+def _client_key(request: Request, scope: str) -> str:
+    host = request.client.host if request.client else "unknown"
+    return f"{scope}:{host}"
+
+
+def _check_rate_limit(key: str) -> None:
+    now = time.monotonic()
+    recent = [ts for ts in _auth_failures[key] if now - ts < _AUTH_FAIL_WINDOW_SEC]
+    _auth_failures[key] = recent
+    if len(recent) >= _AUTH_FAIL_MAX_ATTEMPTS:
+        raise HTTPException(status_code=429, detail="尝试次数过多，请 5 分钟后再试")
+
+
+def _record_auth_failure(key: str) -> None:
+    _auth_failures[key].append(time.monotonic())
+
+
+def _clear_auth_failures(key: str) -> None:
+    _auth_failures.pop(key, None)
 
 
 def _get_master_key() -> str:
     """从环境变量读取 MASTER_KEY"""
     return os.environ.get("MASTER_KEY", "")
+
+
+def _verify_master_key(provided: str) -> bool:
+    """使用常量时间比对校验 MASTER_KEY"""
+    configured = _get_master_key()
+    if not configured or not provided:
+        return False
+    return hmac.compare_digest(provided.encode("utf-8"), configured.encode("utf-8"))
+
+
+def _extract_master_key(request: Request, body: dict | None = None) -> str:
+    header_key = request.headers.get("x-master-key", "")
+    if header_key:
+        return header_key
+    if isinstance(body, dict):
+        return str(body.get("master_key", "") or "")
+    return ""
 
 
 def _generate_session_token(username: str) -> str:
@@ -237,10 +280,10 @@ def _verify_session_token(token: str) -> str | None:
 
 
 def _generate_activation_code() -> str:
-    """生成格式 ZENITH-XXXX-XXXX 的激活码"""
+    """生成格式 ZENITH-XXXX-XXXX 的激活码（使用密码学安全随机源）"""
     chars = string.ascii_uppercase + string.digits
-    part1 = ''.join(random.choices(chars, k=4))
-    part2 = ''.join(random.choices(chars, k=4))
+    part1 = ''.join(secrets.choice(chars) for _ in range(4))
+    part2 = ''.join(secrets.choice(chars) for _ in range(4))
     return f"ZENITH-{part1}-{part2}"
 
 
@@ -385,8 +428,11 @@ def dashboard_page():
 # ══════════════════════════════════════════════════════════
 
 @app.post("/api/auth/register")
-def auth_register(body: dict = Body(...)):
+def auth_register(request: Request, body: dict = Body(...)):
     """用户注册：验证激活码 → 检查昵称 → 创建用户 → 返回 token"""
+    rl_key = _client_key(request, "register")
+    _check_rate_limit(rl_key)
+
     code = body.get("code", "").strip()
     username = body.get("username", "").strip()
     password = body.get("password", "")
@@ -406,6 +452,7 @@ def auth_register(body: dict = Body(...)):
 
     # 验证并使用激活码
     if not database.verify_and_use_code(code, username):
+        _record_auth_failure(rl_key)
         raise HTTPException(status_code=400, detail="激活码无效或已被使用")
 
     # 创建用户
@@ -416,15 +463,18 @@ def auth_register(body: dict = Body(...)):
         logger.error(f"创建用户失败: {e}")
         raise HTTPException(status_code=500, detail="创建用户失败")
 
-    # 生成 token
+    _clear_auth_failures(rl_key)
     token = _generate_session_token(username)
     logger.info(f"新用户注册成功: {username}")
     return {"ok": True, "token": token, "username": username}
 
 
 @app.post("/api/auth/login")
-def auth_login(body: dict = Body(...)):
+def auth_login(request: Request, body: dict = Body(...)):
     """用户登录：验证密码 → 生成 token"""
+    rl_key = _client_key(request, "login")
+    _check_rate_limit(rl_key)
+
     username = body.get("username", "").strip()
     password = body.get("password", "")
 
@@ -433,12 +483,18 @@ def auth_login(body: dict = Body(...)):
 
     user = database.get_user(username)
     if not user:
+        _record_auth_failure(rl_key)
         raise HTTPException(status_code=401, detail="用户不存在")
 
-    pwd_hash = database.hash_password(password)
-    if user["password_hash"] != pwd_hash:
+    ok, needs_upgrade = database.verify_password(password, user["password_hash"])
+    if not ok:
+        _record_auth_failure(rl_key)
         raise HTTPException(status_code=401, detail="密码错误")
 
+    if needs_upgrade:
+        database.update_user_password_hash(username, database.hash_password(password))
+
+    _clear_auth_failures(rl_key)
     token = _generate_session_token(username)
     logger.info(f"用户登录成功: {username}")
     return {"ok": True, "token": token, "username": username}
@@ -462,13 +518,18 @@ def auth_check(request: Request):
 # ══════════════════════════════════════════════════════════
 
 @app.post("/api/admin/codes/generate")
-def admin_generate_codes(body: dict = Body(...)):
+def admin_generate_codes(request: Request, body: dict = Body(...)):
     """管理员批量生成激活码"""
-    master_key = body.get("master_key", "")
+    rl_key = _client_key(request, "admin")
+    _check_rate_limit(rl_key)
+
+    master_key = _extract_master_key(request, body)
     count = body.get("count", 1)
 
-    if not master_key or master_key != _get_master_key():
+    if not _verify_master_key(master_key):
+        _record_auth_failure(rl_key)
         raise HTTPException(status_code=403, detail="管理员密钥错误")
+    _clear_auth_failures(rl_key)
 
     if not isinstance(count, int) or count < 1 or count > 50:
         raise HTTPException(status_code=400, detail="生成数量需在 1-50 之间")
@@ -489,25 +550,37 @@ def admin_generate_codes(body: dict = Body(...)):
     return {"ok": True, "codes": codes}
 
 
+@app.post("/api/admin/codes/list")
 @app.get("/api/admin/codes/list")
-def admin_list_codes(master_key: str = ""):
-    """管理员查看所有激活码"""
-    if not master_key or master_key != _get_master_key():
+def admin_list_codes(request: Request, body: dict | None = Body(default=None)):
+    """管理员查看所有激活码（通过请求头 X-Master-Key 或 POST 请求体校验，避免 URL 泄露密钥）"""
+    rl_key = _client_key(request, "admin")
+    _check_rate_limit(rl_key)
+
+    master_key = _extract_master_key(request, body)
+    if not _verify_master_key(master_key):
+        _record_auth_failure(rl_key)
         raise HTTPException(status_code=403, detail="管理员密钥错误")
+    _clear_auth_failures(rl_key)
 
     codes = database.get_all_codes()
     return {"ok": True, "codes": codes}
 
 
 @app.post("/api/admin/codes/note")
-def admin_update_code_note(body: dict = Body(...)):
+def admin_update_code_note(request: Request, body: dict = Body(...)):
     """管理员更新激活码备注"""
-    master_key = body.get("master_key", "")
+    rl_key = _client_key(request, "admin")
+    _check_rate_limit(rl_key)
+
+    master_key = _extract_master_key(request, body)
     code = body.get("code", "").strip()
     note = body.get("note", "").strip()
 
-    if not master_key or master_key != _get_master_key():
+    if not _verify_master_key(master_key):
+        _record_auth_failure(rl_key)
         raise HTTPException(status_code=403, detail="管理员密钥错误")
+    _clear_auth_failures(rl_key)
 
     if not code:
         raise HTTPException(status_code=400, detail="激活码不能为空")
