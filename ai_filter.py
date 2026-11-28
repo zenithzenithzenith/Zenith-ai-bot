@@ -39,12 +39,7 @@ def extract_json(text: str) -> dict | list | None:
 
 def call_llm(prompt: str, system_prompt: str, llm_cfg: dict) -> tuple[str, int]:
     """同步调用 LLM，返回 (内容文本, 消耗token数)，超时 120s，最多重试 2 次 (间隔 3s)"""
-    api_key = llm_cfg.get("api_key", "").strip()
-    if not api_key:
-        raise ValueError("LLM API Key 未配置，请在 .env 文件中配置 LLM_API_KEY")
-
-    model_name = config.get_llm_model_for_litellm()
-    api_base = llm_cfg.get("base_url", "")
+    llm_kwargs = config.build_litellm_kwargs(llm_cfg)
 
     messages = [
         {"role": "system", "content": system_prompt},
@@ -55,9 +50,7 @@ def call_llm(prompt: str, system_prompt: str, llm_cfg: dict) -> tuple[str, int]:
     for attempt in range(2):
         try:
             response = litellm.completion(
-                model=model_name,
-                api_key=api_key,
-                api_base=api_base,
+                **llm_kwargs,
                 messages=messages,
                 temperature=0.2,
                 timeout=120,

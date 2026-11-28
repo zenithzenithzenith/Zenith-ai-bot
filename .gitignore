@@ -19,3 +19,10 @@ logs/
 
 # 环境变量（含密钥，切勿上传！）
 .env
+
+# 3.12 打包虚拟环境与构建产物
+.venv312/
+build/
+dist/
+activation_code.txt
+*.zip

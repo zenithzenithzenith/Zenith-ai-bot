@@ -816,13 +816,13 @@ async def save_settings_api(payload: dict = Body(...)):
         base_url = llm.get("base_url", _MISSING)
     model = llm.get("model", _MISSING)
 
-    # 对非空字符串做 strip
+    # 对字符串做 strip / URL 规范化
     if isinstance(model, str):
         model = model.strip()
     if isinstance(api_key, str):
         api_key = api_key.strip()
     if isinstance(base_url, str):
-        base_url = base_url.strip()
+        base_url = config.normalize_base_url(base_url)
 
     env_file = os.path.join(BASE_DIR, ".env")
     env_lines = []
@@ -835,32 +835,33 @@ async def save_settings_api(payload: dict = Body(...)):
     for line in env_lines:
         if line.startswith("LLM_MODEL="):
             if model is _MISSING:
-                # 用户未传 model → 保留原行
                 new_lines.append(line)
-            elif model:
+            else:
                 new_lines.append(f"LLM_MODEL={model}\n")
-                model_saved = True
-            # model 为显式空串 → 删除 LLM_MODEL 行，回退到 XIAOMI_MODEL
+            model_saved = True
         elif line.startswith("LLM_BASE_URL="):
             if base_url is _MISSING:
                 new_lines.append(line)
-            elif base_url:
+            else:
                 new_lines.append(f"LLM_BASE_URL={base_url}\n")
-                base_saved = True
+            base_saved = True
         elif line.startswith("LLM_API_KEY="):
-            if api_key is _MISSING:
+            if api_key is _MISSING or (isinstance(api_key, str) and "****" in api_key):
                 new_lines.append(line)
-            elif api_key and "****" not in str(api_key):
+            else:
                 new_lines.append(f"LLM_API_KEY={api_key}\n")
-                key_saved = True
+            key_saved = True
         else:
             new_lines.append(line)
 
-    if model and model is not _MISSING and not model_saved:
+    if new_lines and not new_lines[-1].endswith(("\n", "\r")):
+        new_lines[-1] = new_lines[-1] + "\n"
+
+    if model is not _MISSING and not model_saved:
         new_lines.append(f"LLM_MODEL={model}\n")
-    if base_url and base_url is not _MISSING and not base_saved:
+    if base_url is not _MISSING and not base_saved:
         new_lines.append(f"LLM_BASE_URL={base_url}\n")
-    if api_key and api_key is not _MISSING and "****" not in str(api_key) and not key_saved:
+    if api_key is not _MISSING and "****" not in str(api_key) and not key_saved:
         new_lines.append(f"LLM_API_KEY={api_key}\n")
 
     with open(env_file, "w", encoding="utf-8") as f:
@@ -909,6 +910,88 @@ async def proxy_check_api(payload: dict = Body(...)):
             return {"ok": True, "reachable": False, "message": f"代理 {host}:{port} 无法连接（端口未开放）"}
     except Exception as e:
         return {"ok": True, "reachable": False, "message": f"检测异常: {e}"}
+
+
+# ----------------- 大模型 API 连通性与模型检测接口 -----------------
+async def _fetch_openai_models(base_url: str, api_key: str) -> list[str]:
+    """尝试请求 OpenAI 兼容端点的 /models 接口，返回可用模型 ID 列表"""
+    if not base_url:
+        return []
+    import httpx
+    lower = base_url.lower()
+    is_local = ("://127.0.0.1" in lower or "://localhost" in lower or "://[::1]" in lower)
+    headers = {}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    try:
+        async with httpx.AsyncClient(timeout=5.0, trust_env=not is_local) as client:
+            resp = await client.get(f"{base_url}/models", headers=headers)
+            if resp.status_code != 200:
+                return []
+            payload = resp.json()
+            data = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(data, list):
+                return []
+            return [str(item.get("id")) for item in data if isinstance(item, dict) and item.get("id")][:20]
+    except Exception:
+        return []
+
+
+@app.post("/api/llm-check")
+async def llm_check_api(payload: dict = Body(...)):
+    """检测大模型 API 配置是否可正常连通及当前模型是否可用"""
+    import time as _time
+    import litellm
+
+    os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
+    os.environ["LITELLM_TELEMETRY"] = "False"
+
+    body = payload if isinstance(payload, dict) else {}
+    saved_cfg = config.get_llm_config()
+
+    base_url = config.normalize_base_url(body["base_url"]) if "base_url" in body else saved_cfg.get("base_url", "")
+    model = str(body.get("model", saved_cfg.get("model", "")) or "").strip()
+    raw_key = body.get("api_key", saved_cfg.get("api_key", ""))
+    api_key = saved_cfg.get("api_key", "") if (isinstance(raw_key, str) and "****" in raw_key) else str(raw_key or "").strip()
+
+    test_cfg = {"base_url": base_url, "model": model, "api_key": api_key}
+    start_ts = _time.monotonic()
+    try:
+        llm_kwargs = config.build_litellm_kwargs(test_cfg)
+        resp = await litellm.acompletion(
+            **llm_kwargs,
+            messages=[{"role": "user", "content": "Reply OK"}],
+            max_tokens=8,
+            temperature=0,
+            timeout=20,
+        )
+        latency_ms = int((_time.monotonic() - start_ts) * 1000)
+        reply = (resp.choices[0].message.content or "").strip() if getattr(resp, "choices", None) else ""
+        return {
+            "ok": True,
+            "reachable": True,
+            "model": llm_kwargs["model"],
+            "base_url": base_url,
+            "latency_ms": latency_ms,
+            "reply": reply[:40],
+            "available_models": [],
+            "message": f"连接成功，模型 {llm_kwargs['model']} 响应正常（{latency_ms}ms）",
+        }
+    except Exception as e:
+        latency_ms = int((_time.monotonic() - start_ts) * 1000)
+        available_models = await _fetch_openai_models(base_url, api_key)
+        err_msg = str(e).strip()
+        if len(err_msg) > 220:
+            err_msg = err_msg[:220] + "..."
+        return {
+            "ok": True,
+            "reachable": False,
+            "model": model or saved_cfg.get("model", ""),
+            "base_url": base_url,
+            "latency_ms": latency_ms,
+            "available_models": available_models,
+            "message": f"连接失败: {err_msg}",
+        }
 
 
 @app.get("/api/feeds")
@@ -1217,6 +1300,8 @@ def _sync_env_var(key: str, value: str):
         else:
             new_lines.append(line)
     if not found:
+        if new_lines and not new_lines[-1].endswith(("\n", "\r")):
+            new_lines[-1] = new_lines[-1] + "\n"
         new_lines.append(f"{key}={value}\n")
     with open(env_file, "w", encoding="utf-8") as f:
         f.writelines(new_lines)
@@ -1371,18 +1456,14 @@ async def write_article_with_skill(payload: dict = Body(...)):
         user_parts.append(f"参考链接（请模仿其写作风格与文章结构）：\n{urls_str}\n")
     user_prompt = "\n".join(user_parts)
 
-    llm_cfg = config.get_llm_config()
-    model_name = config.get_llm_model_for_litellm()
-
     import litellm
     os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
     os.environ["LITELLM_TELEMETRY"] = "False"
 
     try:
+        llm_kwargs = config.build_litellm_kwargs()
         response = await litellm.acompletion(
-            model=model_name,
-            api_key=llm_cfg["api_key"],
-            api_base=llm_cfg["base_url"],
+            **llm_kwargs,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
@@ -1412,12 +1493,10 @@ async def humanize_text(payload: dict = Body(...)):
     steps = payload.get("steps", "both")
     char_original = len(text)
 
-    llm_cfg = config.get_llm_config()
-    model_name = config.get_llm_model_for_litellm()
-
     import litellm
     os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
     os.environ["LITELLM_TELEMETRY"] = "False"
+    llm_kwargs = config.build_litellm_kwargs()
 
     total_tokens = 0
     step1_result = ""
@@ -1458,9 +1537,7 @@ async def humanize_text(payload: dict = Body(...)):
             ).format(text=text)
             try:
                 response = await litellm.acompletion(
-                    model=model_name,
-                    api_key=llm_cfg["api_key"],
-                    api_base=llm_cfg["base_url"],
+                    **llm_kwargs,
                     messages=[{"role": "user", "content": prompt_s1}],
                     temperature=0.7
                 )
@@ -1487,9 +1564,7 @@ async def humanize_text(payload: dict = Body(...)):
         ).format(text=step1_result)
         try:
             response = await litellm.acompletion(
-                model=model_name,
-                api_key=llm_cfg["api_key"],
-                api_base=llm_cfg["base_url"],
+                **llm_kwargs,
                 messages=[{"role": "user", "content": prompt_s2}],
                 temperature=0.8
             )

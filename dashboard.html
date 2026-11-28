@@ -3350,9 +3350,15 @@
       <i data-lucide="bot" class="w-5 h-5 text-brand-400"></i>
       <span class="font-bold text-sm tracking-tight">Zenith AI Bot</span>
     </div>
-    <button id="open-sidebar-btn" class="p-2 hover:bg-slate-800 rounded-lg text-slate-300">
-      <i data-lucide="menu" class="w-5 h-5"></i>
-    </button>
+    <div class="flex items-center gap-2">
+      <button id="lang-toggle-btn-mobile" onclick="toggleLanguage()" title="Switch Language / 切换语言" class="text-xs text-slate-300 border border-slate-700 px-2.5 py-1 rounded-full bg-slate-800/60 flex items-center gap-1">
+        <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+        <span id="lang-toggle-label-mobile">EN</span>
+      </button>
+      <button id="open-sidebar-btn" class="p-2 hover:bg-slate-800 rounded-lg text-slate-300">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+    </div>
   </header>
 
   <!-- Main Content Area -->
@@ -3365,6 +3371,10 @@
       </div>
       </div>
       <div class="flex items-center gap-4">
+        <button id="lang-toggle-btn" onclick="toggleLanguage()" title="Switch to English / 切换语言" class="text-xs text-slate-400 hover:text-slate-200 border border-default px-2.5 py-0.5 rounded-full bg-white/[0.01] flex items-center gap-1 transition-colors">
+          <i data-lucide="globe" class="w-3 h-3"></i>
+          <span id="lang-toggle-label">EN</span>
+        </button>
         <button onclick="switchPanel('settings')" class="text-xs text-slate-400 hover:text-slate-200 border border-default px-2.5 py-0.5 rounded-full bg-white/[0.01] flex items-center gap-1">
           <i data-lucide="settings" class="w-3 h-3"></i>
           系统设置
@@ -3994,7 +4004,7 @@
               <div
                 id="filter-form-allow-no-time-toggle"
                 class="toggle shrink-0"
-                onclick="this.classList.toggle('on'); this.classList.add('toggle-bouncing'); setTimeout(() => this.classList.remove('toggle-bouncing'), 450); document.getElementById('filter-form-allow-no-time-label').textContent = this.classList.contains('on') ? '开启' : '关闭';"
+                onclick="this.classList.toggle('on'); this.classList.add('toggle-bouncing'); setTimeout(() => this.classList.remove('toggle-bouncing'), 450); document.getElementById('filter-form-allow-no-time-label').textContent = tr(this.classList.contains('on') ? '开启' : '关闭');"
               ></div>
               <span id="filter-form-allow-no-time-label" class="text-xs text-slate-500">关闭</span>
             </div>
@@ -4124,7 +4134,7 @@
                     <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                   </button>
                 </div>
-                <p class="text-[10px] text-slate-500">修改后需重启 agent.py 生效</p>
+                <p class="text-[10px] text-slate-500">保存后立即生效，无需重启</p>
               </div>
             </div>
 
@@ -4138,9 +4148,13 @@
                 <button type="button" onclick="applyPreset('bailian')" class="px-2.5 py-1 border border-slate-700 hover:border-slate-500 hover:bg-white/[0.03] text-slate-300 rounded text-[11px] font-medium transition-all btn-press">阿里百炼</button>
               </div>
             </div>
+            <div id="settings-llm-test-result" class="text-[11px] font-medium hidden rounded-md px-3 py-2 border"></div>
           </div>
 
-          <div class="flex justify-end pt-2">
+          <div class="flex justify-end gap-2 pt-2">
+            <button id="btn-test-llm" type="button" onclick="testLlmConfig()" class="px-4 py-2 bg-overlay hover:bg-white/[0.06] text-slate-200 border border-default rounded-md text-xs font-semibold btn-press transition-all">
+              测试连接
+            </button>
             <button id="btn-save-api" onclick="saveApiConfig()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-slate-100 rounded-md text-xs font-semibold btn-press transition-all">
               保存 API 配置
             </button>
@@ -4770,6 +4784,664 @@
 
   <!-- Main JavaScript Logic -->
   <script>
+    // ==================== GLOBAL I18N (ZH / EN) ====================
+    const I18N_EXACT = {
+      '🤖 Zenith AI Bot 控制台': '🤖 Zenith AI Bot Console',
+      '⚠️ 后端服务连接失败，请确认已运行 start.bat 并等待启动完成': '⚠️ Backend connection failed. Please ensure start.bat is running and wait for startup to complete.',
+      '收起/展开侧边栏': 'Collapse / Expand Sidebar',
+      '概览': 'Overview',
+      '历史记录': 'History',
+      '信源管理': 'Feeds',
+      '筛选偏好': 'Filter Rules',
+      '报告预览': 'Report Preview',
+      '写推文': 'Write Tweet',
+      'AIGC去重': 'De-AIGC',
+      '日志查看': 'Logs',
+      'Token统计': 'Token Stats',
+      '正在测试连接...': 'Checking connection...',
+      '停止服务': 'Stop Server',
+      '系统设置': 'Settings',
+      '退出登录': 'Sign Out',
+      '● 未知': '● Unknown',
+      '● 空闲': '● Idle',
+      '● 运行中': '● Running',
+      '● 正在爬取处理...': '● Scraping & processing...',
+      '● 运行产生异常': '● Run error occurred',
+      '● 服务正常就绪': '● Service ready',
+      '服务正常就绪': 'Service ready',
+      '已推送文章': 'Pushed Articles',
+      '篇 · 累计推送': 'articles · total pushed',
+      'Token 使用': 'Token Usage',
+      '本次消耗': 'Last run',
+      '调度状态': 'Scheduler',
+      '未启用': 'Disabled',
+      '快捷操作': 'Quick Actions',
+      '手动触发、试运行以及热重载刷新机器人状态': 'Trigger manually, dry-run, or refresh bot status',
+      '立即运行': 'Run Now',
+      '运行中...': 'Running...',
+      '试运行': 'Dry Run',
+      '运行中': 'Running',
+      '刷新状态': 'Refresh Status',
+      '总运行': 'Total Runs',
+      '成功率': 'Success Rate',
+      '累计推送': 'Total Pushed',
+      '最近运行记录': 'Recent Runs',
+      '运行时间': 'Run Time',
+      '状态': 'Status',
+      '抓取': 'Fetched',
+      '推送': 'Pushed',
+      '失败': 'Failed',
+      '正在获取运行日志...': 'Loading run history...',
+      '全部运行历史': 'All Run History',
+      '展示最近 50 次机器人运行流水': 'Showing the latest 50 bot runs',
+      '🗂 去重库': '🗂 Dedup DB',
+      '第 -- / -- 页': 'Page -- / --',
+      '上一页': 'Prev',
+      '下一页': 'Next',
+      '已推送记录(去重库)': 'Pushed Records (Dedup DB)',
+      '可删除记录让文章在下次运行时重新参与推送': 'Delete records to allow articles to be re-evaluated on the next run',
+      '🗑 清空全部': '🗑 Clear All',
+      '刷新': 'Refresh',
+      '共': 'Total',
+      '条记录': 'records',
+      '篇': 'articles',
+      '最近推送:': 'Latest Push:',
+      '正在加载已推送记录...': 'Loading pushed records...',
+      '第 -- / -- 页，共 -- 条记录': 'Page -- / -- · -- total',
+      '⚠️ 确认清空去重库？': '⚠️ Clear Entire Dedup DB?',
+      '此操作将清空整个去重库中的全部已推送记录。下次工作流运行时所有文章将重新参与推送评估，可能导致已发送过的文章被重复推送。此操作不可撤销。': 'This will delete all pushed records in the Dedup DB. All articles will be re-evaluated on the next run and previously sent items may be pushed again. This cannot be undone.',
+      '取消': 'Cancel',
+      '确认清空': 'Confirm Clear',
+      '配置爬虫抓取的权威极客渠道，自动热加载生效': 'Configure RSS/HTML tech sources with hot-reload',
+      'AI 提示词': 'AI Prompts',
+      '填入你想搜索的领域': 'Enter domain to search',
+      '如：汽车、游戏、财经…': 'e.g. AI, Gaming, Finance...',
+      'LLM 客户端': 'LLM Chat Client',
+      'Agent 操控': 'Browser Agent',
+      '复制此提示词到 Gemini / ChatGPT / Claude 等': 'Copy this prompt into Gemini / ChatGPT / Claude',
+      '复制提示词': 'Copy Prompt',
+      '将 AI 返回的结果逐条手动添加到信源管理。格式：信源名称 + URL + 描述': 'Add each AI-discovered feed manually to Feeds. Format: Name | URL | Description',
+      '复制此提示词到 Codex / Operator 等 Agent 工具': 'Copy this prompt into Codex / Operator browser agents',
+      'Agent 会自动操控浏览器，像真人一样点击按钮、填入字段来添加信源': 'The agent will operate your browser to fill in and add feeds automatically',
+      '发现信源': 'Discover Feeds',
+      '输入关键词或网站 URL': 'Enter keyword or website URL',
+      '如：游戏、AI、ign.com…': 'e.g. AI, gaming, ign.com...',
+      '发现': 'Discover',
+      '发现中…': 'Discovering...',
+      '关键词搜索需安装 duckduckgo-search；URL 直发现无需额外依赖': 'Keyword search requires duckduckgo-search; direct URL discovery needs no extra deps',
+      '输入关键词或 URL 开始发现': 'Enter a keyword or URL to discover feeds',
+      '添加选中信源到信源列表': 'Add Selected Feeds to List',
+      '信源组': 'Feed Groups',
+      '储存当前信源状态为组': 'Save current feeds as a group',
+      '输入组名…': 'Enter group name...',
+      '储存': 'Save',
+      '暂无保存的信源组': 'No saved feed groups yet',
+      '添加信源': 'Add Feed',
+      '信源名称': 'Feed Name',
+      'RSS 订阅 URL': 'RSS Feed URL',
+      '信源描述': 'Description',
+      'HTML 选择器 JSON，如 {"item":"a[href]","title":"h3","date":"span"}': 'HTML selector JSON, e.g. {"item":"a[href]","title":"h3","date":"span"}',
+      '确认': 'Confirm',
+      '保存信源配置': 'Save Feeds',
+      '筛选偏好配置': 'Filter Preferences',
+      '调整 Stage 1 自动鉴权筛选的关注点和排除话题，定制专属情报源': 'Configure Stage 1 AI focus topics, exclusions, and tier rules',
+      '关注重点领域 (INTEREST_FOCUS)': 'Interest Focus (INTEREST_FOCUS)',
+      '必填': 'Required',
+      '多个关注词用英文逗号分隔...': 'Separate multiple topics with commas...',
+      '大模型决策时会主动提拉包含这些关注词文章的权重。': 'The LLM prioritizes articles matching these topics.',
+      '明确排除话题 (EXCLUDE_TOPICS)': 'Exclude Topics (EXCLUDE_TOPICS)',
+      '多个排除词用英文逗号分隔...': 'Separate excluded keywords with commas...',
+      '排除词列表。即使文章包含技术词汇，若含有此词的促销水文依然会被强行抹除。': 'Articles matching these keywords (e.g. ads/promos) are forcibly excluded.',
+      'T1 补充规则 (CUSTOM_T1_RULE)': 'Custom T1 Rule (CUSTOM_T1_RULE)',
+      '可选': 'Optional',
+      '自定义 T1 补充规则判断偏好规则...': 'Custom extra criteria for T1 picks...',
+      '补充微调大模型对硬核核心级别 (T1) 判断标准的额外指导偏好规则（留空则只用默认 T1）。': 'Extra LLM instructions for Tier 1 (leave blank for default T1 rules).',
+      'T2 补充规则 (CUSTOM_T2_RULE)': 'Custom T2 Rule (CUSTOM_T2_RULE)',
+      '自定义 T2 补充规则判断偏好规则...': 'Custom extra criteria for T2 picks...',
+      '补充微调大模型对次等速报级 (T2) 判断标准的额外规则（留空则只用默认 T2）。': 'Extra LLM instructions for Tier 2 (leave blank for default T2 rules).',
+      '篇数限制 (ARTICLE_LIMITS)': 'Article Limits (ARTICLE_LIMITS)',
+      'T1 硬核核心': 'Tier 1 (Core)',
+      '建议至少': 'Min target',
+      '不限': 'None',
+      '最多': 'Max',
+      'T2 次等速报': 'Tier 2 (Brief)',
+      '建议下限：不足时仍正常推送，仅在日志中提醒 · 最多上限：超出则截断保留前 N 篇 · 留空 = 不限制': 'Soft min: warns in log only · Hard max: truncates excess · Blank = unlimited',
+      '📅 资讯时间范围': '📅 Time Window',
+      '只拉取发布时间在此范围内的文章，默认 24 小时': 'Only fetch articles published within this range (default 24h)',
+      '小时': 'hours',
+      '168h (7天)': '168h (7d)',
+      '允许无时间戳文章参与筛选': 'Include articles without timestamps',
+      '开启后，未标注发布时间的文章也会进入 AI 筛选流程': 'When enabled, articles lacking a publish timestamp still enter AI filtering',
+      '开启': 'On',
+      '关闭': 'Off',
+      '配置修改后请点击保存，将自动写入配置文件并热加载': 'Click Save to write changes and hot-reload immediately',
+      '保存配置': 'Save Config',
+      '以当前偏好试运行预览': 'Dry Run with Current Rules',
+      '⚙ 系统设置': '⚙ System Settings',
+      '配置消息推送渠道和大模型 API，支持写入 .env 并通过原子文件操作热加载': 'Configure push channels, LLM API, proxy, and scheduler with instant hot-reload',
+      '🔑 控制台访问 Token (X-Agent-Token)': '🔑 Console Access Token (X-Agent-Token)',
+      '请输入控制台 Token': 'Enter Console Token',
+      '如果后端 .env 中配置了 AGENT_API_TOKEN，在此填入后才能进行写入操作。': 'Required for write operations if AGENT_API_TOKEN is set in backend .env.',
+      '保存 Token': 'Save Token',
+      '📱 WxPusher 微信推送': '📱 WxPusher WeChat Push',
+      '已启用': 'Enabled',
+      '已禁用': 'Disabled',
+      '请输入 WxPusher App Token': 'Enter WxPusher App Token',
+      '请输入 WxPusher User UID': 'Enter WxPusher User UID',
+      '保存 WxPusher 配置': 'Save WxPusher Config',
+      '🤖 大模型 API 配置': '🤖 LLM API Configuration',
+      '当前模型: --': 'Current Model: --',
+      '支持任意兼容 OpenAI 格式的 API，如 OpenAI / DeepSeek / 阿里百炼': 'Supports any OpenAI-compatible API such as OpenAI / DeepSeek / Bailian',
+      '模型名称': 'Model Name',
+      '更换模型后立即对下次运行生效': 'Takes effect immediately on next run',
+      '请输入 API Key': 'Enter API Key',
+      '已配置 ✓（填入新 Key 覆盖）': 'Configured ✓ (enter new key to overwrite)',
+      '未配置 API Key': 'API Key not set',
+      '保存后立即生效，无需重启': 'Takes effect immediately upon saving, no restart needed',
+      '大模型预设快捷填入：': 'Quick Presets:',
+      '小米 MiMo': 'Xiaomi MiMo',
+      '阿里百炼': 'Alibaba Bailian',
+      '测试连接': 'Test Connection',
+      '检测中...': 'Testing...',
+      '保存 API 配置': 'Save API Config',
+      '🌐 网络代理 (VPN/Proxy)': '🌐 Network Proxy (VPN/Proxy)',
+      '未配置': 'Not Set',
+      '已配置': 'Configured',
+      '代理地址': 'Proxy URL',
+      '填写本地 VPN 代理地址，如 Clash 的 http://127.0.0.1:7890。留空则直连。抓取前会自动检测可达性，不可达时自动降级直连。': 'Local proxy URL, e.g. http://127.0.0.1:7890 for Clash. Leave blank for direct connection. Auto-falls back to direct if unreachable.',
+      '测试连通性': 'Test Proxy',
+      '保存代理配置': 'Save Proxy Config',
+      '⏰ 机器人自动调度机制': '⏰ Automatic Scheduler',
+      '模式: 绝对时间': 'Mode: Schedule',
+      '调度模式': 'Schedule Mode',
+      '绝对时间 (每日固定时刻)': 'Daily Fixed Times',
+      '相对时间 (倒计时/定时间隔)': 'Fixed Interval (Seconds)',
+      '每日固定执行时刻 (多个用英文逗号隔开)': 'Daily Run Times (comma-separated)',
+      '例如：08:00, 12:30, 20:00，机器人将在每日的这些时间点执行': 'e.g. 08:00, 12:30, 20:00 — bot runs daily at these times',
+      '定时间隔秒数': 'Interval (seconds)',
+      '例如：7200，表示每隔 2 小时 (7200秒) 执行一次工作流': 'e.g. 7200 = run workflow every 2 hours',
+      '启用定时自动调度': 'Enable Scheduled Runs',
+      '保存调度配置': 'Save Scheduler Config',
+      '🔗 外部 Webhook（可选）': '🔗 External Webhook (Optional)',
+      '目标 URL': 'Webhook URL',
+      '留空则禁用 Webhook 渠道，修改立即生效': 'Leave blank to disable Webhook; takes effect immediately',
+      '渠道类型': 'Channel Type',
+      '飞书 (feishu)': 'Feishu / Lark (feishu)',
+      '企业微信 (wecom)': 'WeCom (wecom)',
+      '查看各平台 Webhook 获取方式': 'How to obtain Webhook URLs',
+      '飞书：群设置 → 添加机器人 → 自定义机器人 → 复制 Webhook URL': 'Feishu: Group Settings → Bots → Custom Bot → Copy Webhook URL',
+      '企业微信：群设置 → 添加机器人 → 复制 Webhook URL': 'WeCom: Group Settings → Add Bot → Copy Webhook URL',
+      'Discord：频道设置 → 集成 → Webhook → 创建并复制 URL': 'Discord: Channel Settings → Integrations → Webhooks → Copy URL',
+      '保存 Webhook 配置': 'Save Webhook Config',
+      '阅读与审查最新生成或试运行的 AI 技术硬核报告': 'Read and review the latest generated or dry-run AI news report',
+      '重新从后端加载最近一次推送报告': 'Reload latest pushed report from backend',
+      '刷新最新推送': 'Refresh Latest',
+      '复制原始内容': 'Copy Raw Text',
+      '✓ 已复制': '✓ Copied',
+      '暂无筛选结果，请先运行一次爬取任务': 'No report yet. Please run a scrape task first.',
+      '前往概览': 'Go to Overview',
+      '系统日志查看': 'System Logs',
+      '实时流式追踪 `agent.log` 日志流水输出，方便运维调试': 'Live tail of agent.log for monitoring and debugging',
+      '显示行数：': 'Lines:',
+      '显示最近 50 条日志': 'Show latest 50 log lines',
+      '显示最近 100 条日志': 'Show latest 100 log lines',
+      '显示最近 200 条日志': 'Show latest 200 log lines',
+      '显示最近 500 条日志': 'Show latest 500 log lines',
+      '自动刷新 (10s)': 'Auto Refresh (10s)',
+      '暂停自动刷新': 'Auto Refresh Paused',
+      '全部': 'All',
+      '信息': 'Info',
+      '警告': 'Warn',
+      '错误': 'Error',
+      '搜索日志...': 'Search logs...',
+      '总行数: -- 行': 'Lines: --',
+      '最新日志时间: --': 'Latest log: --',
+      '自动刷新: 10s': 'Auto: 10s',
+      '✍️ 写推文': '✍️ Write Tweet',
+      '加载中...': 'Loading...',
+      '加载中…': 'Loading...',
+      '选择去重库中已爬取的文章，或手动输入 URL，调用 Skill 框架转换生成社交媒体推文稿。': 'Select fetched articles from Dedup DB or paste URLs to draft social posts using your Skill framework.',
+      '选择你的 Skill 文件夹': 'Select your Skill folder',
+      '选择 Skill': 'Select Skill',
+      '当前 Skill 文件夹': 'Current Skill Folder',
+      '输入或粘贴 Skill 文件夹路径，如: C:\\Users\\Zenith\\Desktop\\Skill': 'Enter or paste Skill folder path, e.g. C:\\Users\\Zenith\\Desktop\\Skill',
+      '保存路径': 'Save Path',
+      '已识别的 Skill 文件（保存后自动列出）：': 'Detected Skill Files (auto-listed after saving):',
+      '暂无识别到的文件': 'No Skill files detected',
+      '写作要求设定': 'Writing Requirements',
+      '文章主题 / 标题：': 'Topic / Title:',
+      '例如：2026年大模型Agent范式转移趋势研究': 'e.g. 2026 AI Agent Paradigm Shift Trends',
+      '补充要求（可选）：': 'Additional Instructions (Optional):',
+      '例如：重点强调多智能体协同机制，字数约1500字...': 'e.g. Focus on multi-agent orchestration, ~1500 words...',
+      '从去重库选择 (已爬取文章)': 'Select from Dedup DB (Fetched Articles)',
+      '共 0 条记录': '0 records',
+      '搜索去重库文章...': 'Search Dedup DB articles...',
+      '正在加载文章列表...': 'Loading articles...',
+      '已选择: 0 篇': 'Selected: 0',
+      '清除选择': 'Clear Selection',
+      '手动输入文章 URL': 'Manual Article URLs',
+      '在此输入文章 URL，支持多行输入（一行一个 URL）': 'Enter article URLs here (one per line)',
+      '说明：系统将自动爬取并提取上述所有 URL 的正文内容，并将它们拼接后作为 AI 推文写作的素材背景。': 'Note: The system fetches and extracts content from all listed URLs as context for AI writing.',
+      '✍️ 开始写文章': '✍️ Generate Article',
+      '推文稿生成结果': 'Generated Output',
+      '复制内容': 'Copy Content',
+      '尚未生成推文': 'No output generated yet',
+      '在左侧选择或输入文章 URL，点击【生成推文稿】按钮，AI 将为您创作。': 'Select or enter article URLs on the left, then click Generate Article.',
+      '正在处理中': 'Processing',
+      '正在爬取文章正文，请稍候...': 'Fetching article content, please wait...',
+      '✂️ AIGC去重': '✂️ De-AIGC',
+      '两步双重去AIGC': '2-Step Dual De-AIGC',
+      '先运行 AIGC-Killer-Pro 语义改写，再运行 Humanize-Text 翻译链，双重去除 AI 写作特征。': 'Runs AIGC-Killer-Pro semantic rewriting followed by Humanize-Text polishing to remove AI writing patterns.',
+      '📝 输入内容': '📝 Input Content',
+      '粘贴文本': 'Paste Text',
+      '上传文件': 'Upload File',
+      '或从去重库选择：': 'Or pick from Dedup DB:',
+      '刷新列表': 'Refresh List',
+      '-- 请选择去重库中的文章 --': '-- Select an article from Dedup DB --',
+      '在此粘贴需要去AIGC处理的文本内容...': 'Paste text here for De-AIGC processing...',
+      '字符': 'chars',
+      '点击或拖拽文件到此处上传': 'Click or drag & drop file here to upload',
+      '支持 .txt / .docx / .md / .pdf': 'Supports .txt / .docx / .md / .pdf',
+      '⚙️ 处理步骤': '⚙️ Processing Steps',
+      '两步全做（推荐）': 'Both Steps (Recommended)',
+      '仅 Step1 AIGC-Killer': 'Step 1 Only (AIGC-Killer)',
+      '仅 Step2 Humanize': 'Step 2 Only (Humanize)',
+      '🔄 开始降 AIGC': '🔄 Start De-AIGC',
+      '📋 处理结果': '📋 Output Result',
+      '最终结果': 'Final Result',
+      'Step1 语义改写': 'Step 1 Rewrite',
+      '改写结果': 'Rewritten',
+      '差异对比': 'Diff View',
+      '最终处理完成后的文本将在此处展示。': 'The final processed text will appear here.',
+      'Step 1 语义改写结果将在此处展示。': 'Step 1 semantic rewrite output will appear here.',
+      '改写后的文本将在此处展示。': 'Rewritten text will appear here.',
+      '改写前后的差异对比将在此处展示。': 'Before/after diff comparison will appear here.',
+      '字符变化:': 'Char Change:',
+      '复制结果': 'Copy Result',
+      '📊 Token 消耗统计': '📊 Token Usage Stats',
+      '查看每次运行的 Token 消耗明细': 'Inspect token usage breakdown for each run',
+      '总运行次数': 'Total Runs',
+      '总 Token 消耗': 'Total Tokens',
+      '平均每次消耗': 'Avg / Run',
+      '模型': 'Model',
+      '合计': 'Total',
+      '正在执行工作流': 'Workflow Running',
+      '可能需要 1-2 分钟，请稍候...': 'This may take 1–2 minutes, please wait...',
+      '✅ 成功': '✅ Done',
+      '⏳ 运行中': '⏳ Running',
+      '❌ 失败': '❌ Failed',
+      '⛔ 已取消': '⛔ Cancelled',
+      '跳过': 'Skipped',
+      '无内容': 'Empty',
+      '未知': 'Unknown',
+      '服务在线': 'Online',
+      '服务离线': 'Offline',
+      '推送成功': 'Pushed',
+      '执行失败': 'Failed',
+      '无硬核资讯': 'No Picks',
+      '上次运行异常 · 请检查日志': 'Last run failed · check logs',
+      '正在执行爬取与AI筛选...': 'Scraping and running AI filter...',
+      '服务正常就绪 · 本时段无新资讯': 'Ready · No new articles this cycle',
+      'UPTIME: 暂无历史': 'UPTIME: No runs yet',
+      '服务运行中 · 等待首次运行完成': 'Running · Awaiting first completion',
+      '服务正常就绪 · 等待首次运行': 'Ready · Awaiting first run',
+      '未启用自动调度': 'Scheduler Disabled',
+      '等待配置或已停用': 'Not configured or disabled',
+      '自动调度已关闭': 'Auto-scheduler off',
+      '正在执行...': 'Executing...',
+      '同步状态中': 'Syncing status',
+      '调度已启用，等待触发': 'Enabled, awaiting trigger',
+      '等待首次触发': 'Awaiting first trigger',
+      '暂无任何历史运行记录': 'No run history yet',
+      '暂无最近运行记录': 'No recent runs',
+      '暂无 Token 统计记录': 'No token stats yet',
+      '加载失败，请重试': 'Failed to load, please retry',
+      '加载失败': 'Failed to load',
+      '登录已过期，请重新登录': 'Session expired, please sign in again',
+      '确认清空全部去重记录？此操作不可撤销': 'Clear all dedup records? This cannot be undone.',
+      '⛔ 任务已被取消': '⛔ Task cancelled',
+      '⛔ 运行已被取消': '⛔ Run cancelled',
+      '❌ 运行失败，请查看日志': '❌ Run failed, check logs',
+      '正在试运行分析': 'Running Dry-Run Analysis',
+      '并发抓取与大模型清洗中，可能需要1-2分钟，请稍候...': 'Scraping & AI filtering in progress, may take 1–2 minutes...',
+      '工作流正在运行中，请稍后': 'Workflow is currently running, please wait',
+      '工作流正在运行中，请稍后再试': 'Workflow is currently running, please try again later',
+      '本时段未获取到符合条件的资讯': 'No matching articles found in this period',
+      '本时段无符合条件的资讯': 'No matching articles in this period',
+      '本时段未检测到符合条件的新资讯。': 'No matching new articles detected in this period.',
+      '无更多历史流水': 'No more history records',
+      '无推送内容': 'No pushed articles',
+      '极客来源': 'Tech Source',
+      '信源': 'Source',
+      '解除去重': 'Remove from Dedup',
+      '喜欢 — 多推送类似文章': 'Like — prioritize similar articles',
+      '不感兴趣 — 减少类似内容': 'Skip — reduce similar articles',
+      '收藏 — 标记高价值内容': 'Save — bookmark high-value article',
+      '以下订阅源抓取失败：': 'Failed sources:',
+      '顶级故障报错：': 'Top-level errors:',
+      '推送篇数': 'Pushed Count',
+      'Token消耗': 'Tokens Used',
+      '双击信源行可展开编辑详情（含 AI 处理上限、订阅地址等）': 'Double-click any feed row to edit details (AI limit, URL, selectors, etc.)',
+      '当前没有定义任何信源配置': 'No feeds configured yet',
+      '暂无描述': 'No description',
+      '删除': 'Delete',
+      '信源类型': 'Feed Type',
+      '订阅 URL': 'Feed URL',
+      '订阅地址': 'Feed URL',
+      '信源描述（可选）': 'Description (optional)',
+      'AI 处理上限（留空=不限制）': 'AI Limit (blank = unlimited)',
+      '如 100，超出部分不送 AI': 'e.g. 100; excess skipped from AI',
+      '限制该信源送入 AI 筛选的最大篇数，超出部分仅入库不推送': 'Max articles sent to AI per run; excess saved only without push',
+      'HTML 选择器配置（JSON）': 'HTML Selectors (JSON)',
+      'item=卡片容器、title=标题元素、link=链接元素(可选)、date=日期元素(可选)。修改后点保存。': 'item=card, title=title, link=link (opt), date=date (opt). Click Save after editing.',
+      '保存修改': 'Save Changes',
+      '信源名称不能为空': 'Feed name is required',
+      '订阅 URL 不能为空': 'Feed URL is required',
+      'HTML 选择器 JSON 格式有误，未保存选择器': 'Invalid HTML selector JSON; selectors not saved',
+      'HTML 选择器 JSON 格式有误，将不保存选择器': 'Invalid HTML selector JSON; selectors will be skipped',
+      '信源配置已保存': 'Feed configuration saved',
+      'RSSHub 路由路径 (例如: /anthropic/news)': 'RSSHub route path (e.g. /anthropic/news)',
+      'GitHub Atom 订阅 URL': 'GitHub Atom feed URL',
+      'HTML 页面 URL (例如: https://www.minimaxi.com/blog)': 'HTML page URL (e.g. https://www.minimaxi.com/blog)',
+      '✅ 已保存到配置文件': '✅ Saved to config file',
+      '请手动更新 .env 文件中对应配置项，重启 agent.py 后永久生效': 'Please update .env manually and restart the backend for permanent effect',
+      '✅ 筛选偏好已保存，配置已热加载生效': '✅ Filter preferences saved and hot-reloaded',
+      '正在以自定义偏好进行试运行': 'Running Custom Dry-Run',
+      '并发筛选抓取中，可能需要1-2分钟...': 'Scraping & filtering concurrently, may take 1–2 minutes...',
+      '预览报告已生成': 'Preview report generated',
+      '摘要：': 'Summary: ',
+      '无摘要': 'No summary',
+      '原文链接 →': 'Source Link →',
+      '数据加载失败，请确认服务已启动': 'Failed to load data. Please confirm backend is running.',
+      '原始内容已成功复制到剪贴板': 'Raw content copied to clipboard',
+      '暂无日志文件，请先运行一次爬取任务': 'No log file yet. Run a task first.',
+      '当前过滤器下没有匹配的日志行': 'No log lines match the current filter',
+      '显示 0 / 共 0 条': 'Showing 0 / 0',
+      '去重库为空': 'Dedup DB is empty',
+      '(无标题)': '(Untitled)',
+      '在新标签打开文章': 'Open article in new tab',
+      '删除记录': 'Delete record',
+      '已从去重库移除，下次运行将重新评估该文章': 'Removed from Dedup DB; will be re-evaluated next run',
+      '已从去重库移除，该文章将在下次运行中重新参与评估': 'Removed from Dedup DB; will be re-evaluated next run',
+      '去重库已清空，下次运行将重新评估所有文章': 'Dedup DB cleared; all articles will be re-evaluated next run',
+      '该文章不在去重库中（可能已过期）': 'Article not found in Dedup DB (may have expired)',
+      '已对本文反馈过此操作': 'Already submitted this feedback for this article',
+      'Token 已配置': 'Token Set',
+      'Token 未配置': 'Token Not Set',
+      'UID 已配置': 'UID Set',
+      'UID 未配置': 'UID Not Set',
+      '请输入至少一个有效的每日固定时刻，例如 09:00': 'Please enter at least one valid HH:MM time, e.g. 09:00',
+      '✓ 调度配置已更新，即时生效': '✓ Scheduler updated and active immediately',
+      '已应用 小米 mimo 预设参数': 'Applied Xiaomi MiMo preset',
+      '已应用 DeepSeek 预设参数': 'Applied DeepSeek preset',
+      '已应用 OpenAI 预设参数': 'Applied OpenAI preset',
+      '已应用 阿里百炼 预设参数': 'Applied Alibaba Bailian preset',
+      '正在向大模型 API 发送连通性测试请求...': 'Sending connectivity test request to LLM API...',
+      '✅ LLM 配置已保存并立即生效': '✅ LLM settings saved and active immediately',
+      '✅ 代理配置已保存': '✅ Proxy settings saved',
+      '✓ Webhook 配置已保存，立即生效': '✓ Webhook settings saved and active immediately',
+      '控制台访问 Token 已保存到本地浏览器存储': 'Console access token saved to browser storage',
+      '确定要停止 agent.py 服务进程吗？\n停止后需手动重新运行 agent.py 才能恢复服务。': 'Stop the backend server process?\nYou will need to restart it manually to resume.',
+      '服务停止指令已发送，连接将断开': 'Stop command sent; connection will close',
+      '正在获取...': 'Fetching...',
+      '⚠ Skill 未配置': '⚠ Skill Not Set',
+      '请点击「选择 Skill」选择你的 Skill 文件夹': 'Click "Select Skill" to choose your Skill folder',
+      '未知 Skill': 'Unknown Skill',
+      '⚠ 当前浏览器环境无法获取文件夹绝对路径，请在 .env 中手动配置 SKILL_DIR=<路径>': '⚠ Browser cannot read absolute folder path; set SKILL_DIR=<path> in .env manually',
+      '无法解析文件夹路径，请手动在 .env 中配置 SKILL_DIR': 'Cannot resolve folder path; set SKILL_DIR in .env manually',
+      '切换中...': 'Switching...',
+      '路径无效': 'Invalid Path',
+      '⚠ Skill 文件夹为空': '⚠ Skill folder is empty',
+      '切换失败': 'Switch failed',
+      '正在加载去重文章...': 'Loading Dedup DB articles...',
+      '暂无去重库记录，请先运行一次爬取任务': 'No Dedup DB records yet. Run a task first.',
+      '暂无可复制的文本内容': 'No text available to copy',
+      '✅ 已复制': '✅ Copied',
+      '📋 结果已复制到剪贴板': '📋 Result copied to clipboard',
+      '❌ 复制失败，请手动选择复制': '❌ Copy failed, please select and copy manually',
+      '✅ 已保存': '✅ Saved',
+      '❌ 保存失败，请重试': '❌ Save failed, please retry',
+      '请输入信源组名称': 'Please enter a feed group name',
+      '信源组已应用，但自动保存失败，请手动保存': 'Feed group applied, but auto-save failed; please save manually',
+      '提示词已复制到剪贴板': 'Prompt copied to clipboard',
+      '提示词已复制': 'Prompt copied',
+      '请输入关键词或网站 URL': 'Please enter a keyword or website URL',
+      '正在搜索并验证信源…': 'Searching and verifying feeds...',
+      '未找到可用的 RSS 信源': 'No valid RSS feeds found',
+      '✓ 已验证': '✓ Verified',
+      '请至少选择一个信源': 'Please select at least one feed',
+      '选中的信源已全部存在': 'All selected feeds already exist',
+      '信源已添加到列表，请手动保存': 'Feeds added to list; please save manually',
+      '请先输入 Skill 文件夹路径': 'Please enter Skill folder path first',
+      '✅ Skill 路径保存成功': '✅ Skill path saved',
+      '请先设置 Skill 文件夹路径': 'Please configure Skill folder path first',
+      '✍️ 文章生成中...': '✍️ Generating...',
+      '✅ 文章创作完成！': '✅ Article generated!',
+      '暂无内容可复制': 'No content to copy',
+      '✅ 已复制到剪贴板': '✅ Copied to clipboard',
+      '❌ 复制失败，请手动选择文本复制': '❌ Copy failed, please copy manually',
+      '请先输入或选择需处理的文本内容': 'Please enter or select text to process first',
+      'Step1 语义改写中…': 'Step 1 rewriting...',
+      '⚙️ Step1 AIGC-Killer-Pro 语义改写中，请耐心等待…': '⚙️ Step 1 AIGC-Killer-Pro semantic rewriting, please wait...',
+      '⚙️ Step2 Humanize-Text 人性化处理中…': '⚙️ Step 2 Humanize-Text polishing...',
+      'Step2 人性化处理中…': 'Step 2 polishing...',
+      '✅ 降 AIGC 处理完成': '✅ De-AIGC completed',
+      '删除此组': 'Delete this group',
+      '未填写代理地址': 'No proxy URL provided',
+      '代理地址格式无效，应为 http://host:port': 'Invalid proxy URL format (expected http://host:port)',
+      '该接口返回的可用模型（点击填入）：': 'Available models from endpoint (click to fill):'
+    };
+
+    const I18N_PATTERNS = [
+      [/^第 (\d+|--) \/ (\d+|--) 页$/, (_, a, b) => `Page ${a} / ${b}`],
+      [/^第 (\d+|--) \/ (\d+|--) 页，共 (\d+|--) 条记录$/, (_, a, b, c) => `Page ${a} / ${b} · ${c} total`],
+      [/^共 (\d+) 条记录$/, (_, n) => `${n} records`],
+      [/^共 (\d+) 条$/, (_, n) => `${n} items`],
+      [/^总行数: (.+) 行$/, (_, n) => `Lines: ${n}`],
+      [/^显示 (\d+) \/ 共 (\d+) 条$/, (_, a, b) => `Showing ${a} / ${b}`],
+      [/^最新日志时间: (.+)$/, (_, t) => `Latest log: ${t}`],
+      [/^已选择: (\d+) 篇$/, (_, n) => `Selected: ${n}`],
+      [/^(\d+) 篇$/, (_, n) => `${n} articles`],
+      [/^当前模型: (.+)$/, (_, m) => `Current Model: ${m === '未配置' ? 'Not Set' : m}`],
+      [/^模式: (绝对时间|相对时间)$/, (_, mode) => `Mode: ${mode === '绝对时间' ? 'Schedule' : 'Interval'}`],
+      [/^(\d+)时 (\d+)分 (\d+)秒$/, (_, h, m, s) => `${h}h ${m}m ${s}s`],
+      [/^(\d+)分 (\d+)秒$/, (_, m, s) => `${m}m ${s}s`],
+      [/^(\d+)时(\d+)分$/, (_, h, m) => `${h}:${m}`],
+      [/^时刻: (.+)$/, (_, t) => `At: ${t}`],
+      [/^北京时间: (.+)$/, (_, t) => `Beijing Time: ${t}`],
+      [/^Skill已生效 \((\d+)文件\)$/, (_, n) => `Skill Active (${n} files)`],
+      [/^运行: (.+?) \| 共 (\d+) 篇AI精选$/, (_, id, n) => `Run: ${id} | ${n} AI Picks`],
+      [/^📋 推送文章清单 \((\d+)篇\)$/, (_, n) => `📋 Pushed Articles (${n})`],
+      [/^上次运行: T1 (\d+) 篇 \/ T2 (\d+) 篇$/, (_, t1, t2) => `Last run: T1 ${t1} / T2 ${t2}`],
+      [/^服务运行中 · 上次推送 (\d+) 篇$/, (_, n) => `Running · Last pushed ${n}`],
+      [/^消耗 (.+?) tokens \| 推送完毕$/, (_, n) => `Used ${n} tokens | Pushed`],
+      [/^⏳ 正在爬取\.\.\. 已抓取 (\d+) 篇$/, (_, n) => `⏳ Scraping... Fetched ${n}`],
+      [/^✅ 爬取完成 \(([^)]+)\)：共 (\d+) 篇 → AI筛选后 (\d+) 篇 \(T1:(\d+) \/ T2:(\d+)\)$/, (_, dur, raw, fil, t1, t2) => `✅ Done (${dur}): ${raw} fetched → ${fil} filtered (T1:${t1} / T2:${t2})`],
+      [/^运行中\.\.\. 已等待 (\d+)s$/, (_, s) => `Running... ${s}s elapsed`],
+      [/^⏳ 任务已启动 \(([^)]+)\)，正在后台爬取与AI处理\.\.\.$/, (_, id) => `⏳ Task started (${id}), scraping & filtering in background...`],
+      [/^✅ 爬取并处理完成！筛选得出 (\d+) 篇文章$/, (_, n) => `✅ Completed! ${n} articles selected`],
+      [/^❌ 任务运行失败 \(([^)]+)\)$/, (_, id) => `❌ Task failed (${id})`],
+      [/^(\d+)\/(\d+) 启用(.*)$/, (_, a, b, rest) => `${a}/${b} enabled${rest}`],
+      [/^原文 (\d+) 字 → Step1 (\d+) 字 → 最终 (\d+) 字$/, (_, a, b, c) => `Original ${a} chars → Step1 ${b} chars → Final ${c} chars`],
+      [/^本次消耗：(.+) tokens$/, (_, n) => `Tokens used: ${n}`],
+      [/^✅ 已成功清空 (\d+) 条去重记录$/, (_, n) => `✅ Cleared ${n} dedup records`],
+      [/^已填入模型: (.+)$/, (_, m) => `Filled model: ${m}`],
+      [/^信源 \[(.+)\] 已(启用|停用)$/, (_, n, st) => `Feed [${n}] ${st === '启用' ? 'enabled' : 'disabled'}`],
+      [/^信源 \[(.+)\] 已成功添加并就绪$/, (_, n) => `Feed [${n}] added and ready`],
+      [/^信源 \[(.+)\] 已成功删除$/, (_, n) => `Feed [${n}] deleted`],
+      [/^添加失败：名称 \[(.+)\] 的信源已存在$/, (_, n) => `Add failed: feed [${n}] already exists`],
+      [/^您确定要删除信源 \[(.+)\] 吗？$/, (_, n) => `Delete feed [${n}]?`],
+      [/^信源组「(.+)」已保存$/, (_, n) => `Feed group "${n}" saved`],
+      [/^信源组「(.+)」已删除$/, (_, n) => `Feed group "${n}" deleted`],
+      [/^已切换到信源组「(.+)」$/, (_, n) => `Switched to feed group "${n}"`],
+      [/^未找到信源组「(.+)」$/, (_, n) => `Feed group "${n}" not found`],
+      [/^已添加 (\d+) 个新信源$/, (_, n) => `Added ${n} new feed(s)`],
+      [/^✓ 已记录(喜欢|不感兴趣|收藏)偏好，下次推送参考$/, (_, act) => `✓ Recorded "${act === '喜欢' ? 'Like' : (act === '不感兴趣' ? 'Skip' : 'Save')}" preference`],
+      [/^记忆系统降级：(.+)$/, (_, msg) => `Memory fallback: ${msg}`],
+      [/^✅ Skill 路径已保存：(.+)$/, (_, p) => `✅ Skill path saved: ${p}`],
+      [/^Skill 重载成功: (.+)$/, (_, n) => `Skill reloaded: ${n}`],
+      [/^目录: ([^\n]+)\n大小: (\d+) 字符$/, (_, d, c) => `Dir: ${d}\nSize: ${c} chars`],
+      [/^✅ 连接成功，模型 (.+?) 响应正常（(\d+)ms）$/, (_, m, ms) => `✅ Connected! Model ${m} responded normally (${ms}ms)`],
+      [/^连接成功，模型 (.+?) 响应正常（(\d+)ms）$/, (_, m, ms) => `Connected! Model ${m} responded normally (${ms}ms)`],
+      [/^❌ 连接失败: (.+)$/, (_, e) => `❌ Connection failed: ${e}`],
+      [/^连接失败: (.+)$/, (_, e) => `Connection failed: ${e}`],
+      [/^代理 (.+?) 连通正常$/, (_, hp) => `Proxy ${hp} is reachable`],
+      [/^代理 (.+?) 无法连接（端口未开放）$/, (_, hp) => `Proxy ${hp} unreachable (port closed)`],
+      [/^检测异常: (.+)$/, (_, e) => `Check error: ${e}`],
+      [/^❌ 保存 API 配置失败: (.+)$/, (_, e) => `❌ Failed to save API config: ${e}`],
+      [/^❌ 保存代理配置失败: (.+)$/, (_, e) => `❌ Failed to save proxy config: ${e}`],
+      [/^✗ 保存 Webhook 配置失败: (.+)$/, (_, e) => `✗ Failed to save Webhook config: ${e}`],
+      [/^✗ 保存调度配置失败: (.+)$/, (_, e) => `✗ Failed to save scheduler config: ${e}`],
+      [/^❌ 清空去重库失败: (.+)$/, (_, e) => `❌ Failed to clear dedup DB: ${e}`],
+      [/^❌ (生成|处理|保存|复制)失败[:：]\s*(.+)$/, (_, act, e) => `❌ ${act === '生成' ? 'Generation' : (act === '处理' ? 'Processing' : (act === '保存' ? 'Save' : 'Copy'))} failed: ${e}`],
+      [/^❌ (.+)$/, (_, e) => `❌ ${e}`],
+      [/^运行出错：(.+)$/, (_, e) => `Run error: ${e}`],
+      [/^运行失败: (.+)$/, (_, e) => `Run failed: ${e}`],
+      [/^反馈失败 \((\d+)\) (.*)$/, (_, code, txt) => `Feedback failed (${code}) ${txt}`],
+      [/^(保存|拉取信源|更新信源状态|添加信源|删除信源|拉取筛选偏好|试运行执行|临时偏好试运行|获取运行历史|获取去重记录|删除记录|清空去重库|操作|反馈请求|复制|测试请求异常|检测|加载 Skill 配置|切换 Skill|获取文章列表|保存信源组|切换信源组|删除信源组|发现|启动任务)(?:失败|异常)[:：]\s*(.+)$/, (_, act, e) => {
+        const actions = {
+          '保存': 'Save', '拉取信源': 'Fetch feeds', '更新信源状态': 'Update feed status',
+          '添加信源': 'Add feed', '删除信源': 'Delete feed', '拉取筛选偏好': 'Load filter rules',
+          '试运行执行': 'Dry run', '临时偏好试运行': 'Custom dry run', '获取运行历史': 'Load history',
+          '获取去重记录': 'Load dedup DB', '删除记录': 'Delete record', '清空去重库': 'Clear dedup DB',
+          '操作': 'Operation', '反馈请求': 'Feedback request', '复制': 'Copy',
+          '测试请求异常': 'Test request', '检测': 'Check', '加载 Skill 配置': 'Load Skill config',
+          '切换 Skill': 'Switch Skill', '获取文章列表': 'Load articles', '保存信源组': 'Save feed group',
+          '切换信源组': 'Switch feed group', '删除信源组': 'Delete feed group', '发现': 'Discovery',
+          '启动任务': 'Start task'
+        };
+        return `${actions[act] || act} failed: ${e}`;
+      }]
+    ];
+
+    const _origTextMap = new WeakMap();
+    const _lastTextMap = new WeakMap();
+    let _applyingI18n = false;
+    let _i18nObserver = null;
+
+    function getLang() {
+      return localStorage.getItem('ui_lang') === 'en' ? 'en' : 'zh';
+    }
+
+    function tr(str) {
+      if (str == null || typeof str !== 'string') return str;
+      if (getLang() !== 'en') return str;
+      const key = str.replace(/\s+/g, ' ').trim();
+      if (!key) return str;
+      if (Object.prototype.hasOwnProperty.call(I18N_EXACT, key)) return I18N_EXACT[key];
+      const rawTrim = str.trim();
+      if (Object.prototype.hasOwnProperty.call(I18N_EXACT, rawTrim)) return I18N_EXACT[rawTrim];
+      for (const [regex, replacer] of I18N_PATTERNS) {
+        if (regex.test(rawTrim)) return rawTrim.replace(regex, replacer);
+        if (key !== rawTrim && regex.test(key)) return key.replace(regex, replacer);
+      }
+      return str;
+    }
+
+    function _shouldSkipI18nNode(node) {
+      const p = node.nodeType === 3 ? node.parentElement : node;
+      if (!p) return true;
+      const tag = p.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return true;
+      if (p.closest('#lang-toggle-btn, #lang-toggle-btn-mobile')) return true;
+      if (p.closest('#preview-report-content')) return true;
+      if (p.closest('#ai-prompt-chat-text, #ai-prompt-agent-text')) return true;
+      return false;
+    }
+
+    function _translateDomNode(node) {
+      if (_shouldSkipI18nNode(node)) return;
+      const lang = getLang();
+      if (node.nodeType === 3) {
+        if (node.parentElement && node.parentElement.closest('#logs-console')) {
+          const k = node.nodeValue.replace(/\s+/g, ' ').trim();
+          if (!I18N_EXACT[k] && !_origTextMap.has(node)) return;
+        }
+        const cur = node.nodeValue;
+        if (!_origTextMap.has(node) || (_lastTextMap.has(node) && cur !== _lastTextMap.get(node))) {
+          _origTextMap.set(node, cur);
+        }
+        const orig = _origTextMap.get(node);
+        const key = orig.replace(/\s+/g, ' ').trim();
+        if (!key) return;
+        let next = orig;
+        if (lang === 'en') {
+          const translated = tr(orig);
+          if (translated !== orig) {
+            const lead = orig.match(/^\s*/)[0];
+            const trail = orig.match(/\s*$/)[0];
+            next = lead + translated.trim() + trail;
+          }
+        }
+        if (node.nodeValue !== next) {
+          _lastTextMap.set(node, next);
+          node.nodeValue = next;
+        }
+      } else if (node.nodeType === 1) {
+        for (const attr of ['placeholder', 'title']) {
+          const val = node.getAttribute(attr);
+          if (!val) continue;
+          const dsKey = 'i18nOrig' + attr.charAt(0).toUpperCase() + attr.slice(1);
+          if (!node.dataset[dsKey] || (node.dataset['i18nLast' + attr] && val !== node.dataset['i18nLast' + attr])) {
+            node.dataset[dsKey] = val;
+          }
+          const orig = node.dataset[dsKey];
+          const next = lang === 'en' ? tr(orig) : orig;
+          node.dataset['i18nLast' + attr] = next;
+          if (val !== next) node.setAttribute(attr, next);
+        }
+      }
+    }
+
+    function _translateSubtree(root) {
+      if (!root) return;
+      if (root.nodeType === 1 || root.nodeType === 3) _translateDomNode(root);
+      if (root.nodeType === 1) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+        let cur;
+        while ((cur = walker.nextNode())) {
+          _translateDomNode(cur);
+        }
+      }
+    }
+
+    function applyDashboardI18n(root = document.body) {
+      if (!root) return;
+      _applyingI18n = true;
+      try {
+        if (root === document.body) {
+          const lang = getLang();
+          const htmlLang = lang === 'en' ? 'en' : 'zh-CN';
+          if (document.documentElement.lang !== htmlLang) document.documentElement.lang = htmlLang;
+          const targetTitle = lang === 'en' ? '🤖 Zenith AI Bot Console' : '🤖 Zenith AI Bot 控制台';
+          if (document.title !== targetTitle) document.title = targetTitle;
+          const toggleLabel = lang === 'en' ? '中文' : 'EN';
+          const l1 = document.getElementById('lang-toggle-label');
+          const l2 = document.getElementById('lang-toggle-label-mobile');
+          if (l1 && l1.textContent !== toggleLabel) l1.textContent = toggleLabel;
+          if (l2 && l2.textContent !== toggleLabel) l2.textContent = toggleLabel;
+        }
+        _translateSubtree(root);
+      } finally {
+        if (_i18nObserver) _i18nObserver.takeRecords();
+        _applyingI18n = false;
+      }
+    }
+
+    function toggleLanguage() {
+      const next = getLang() === 'en' ? 'zh' : 'en';
+      localStorage.setItem('ui_lang', next);
+      applyDashboardI18n(document.body);
+      if (typeof updateClock === 'function') updateClock();
+      if (typeof startNextRunCountdown === 'function') startNextRunCountdown();
+      if (typeof updateAIPrompts === 'function') updateAIPrompts();
+    }
+
+    const _nativeConfirm = window.confirm.bind(window);
+    window.confirm = function(msg) {
+      return _nativeConfirm(tr(msg));
+    };
+
     // ==================== FRONTEND SERVICE LAYER ====================
     // 统一为所有 API 请求附带 Authorization Bearer token
     function _apiFetch(url, options = {}) {
@@ -4916,6 +5588,7 @@
     let currentSchedulerMode = 'absolute';
 
     function showToast(message, type = 'success') {
+      message = tr(String(message ?? ''));
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
 
@@ -7166,7 +7839,7 @@
 
         const llm = data.llm || {};
         const modelBadge = document.getElementById('settings-llm-model-badge');
-        if (modelBadge) modelBadge.textContent = `当前模型: ${llm.model || 'mimo-v2.5'}`;
+        if (modelBadge) modelBadge.textContent = `当前模型: ${llm.model || '未配置'}`;
 
         const apiBaseInput = document.getElementById('settings-api-base');
         if (apiBaseInput) apiBaseInput.value = llm.base_url || '';
@@ -7176,7 +7849,7 @@
 
         const apiKeyInput = document.getElementById('settings-api-key');
         if (apiKeyInput) {
-          if (llm.api_key) apiKeyInput.value = llm.api_key;
+          apiKeyInput.value = llm.api_key || '';
           apiKeyInput.placeholder = llm.api_key_set ? '已配置 ✓（填入新 Key 覆盖）' : '未配置 API Key';
         }
 
@@ -7412,10 +8085,69 @@
 
     // [已合并] saveWxPusherConfig 统一在下方第 4 轮新增区域定义
 
+    function selectSuggestedModel(modelId) {
+      const modelInput = document.getElementById('settings-api-model');
+      if (modelInput) {
+        modelInput.value = modelId;
+        showToast(`已填入模型: ${modelId}`, 'success');
+      }
+    }
+
+    async function testLlmConfig() {
+      const apiBase = document.getElementById('settings-api-base')?.value.trim() || '';
+      const apiModel = document.getElementById('settings-api-model')?.value.trim() || '';
+      const apiKey = document.getElementById('settings-api-key')?.value.trim() || '';
+      const resultEl = document.getElementById('settings-llm-test-result');
+      const btn = document.getElementById('btn-test-llm');
+      if (!resultEl || !btn) return;
+
+      btn.disabled = true;
+      btn.textContent = '检测中...';
+      resultEl.classList.remove('hidden');
+      resultEl.className = 'text-[11px] font-medium rounded-md px-3 py-2 border border-default bg-overlay text-slate-300';
+      resultEl.textContent = '正在向大模型 API 发送连通性测试请求...';
+
+      try {
+        const res = await authFetch(`${API_BASE}/api/llm-check`, {
+          method: 'POST',
+          body: JSON.stringify({
+            base_url: apiBase,
+            model: apiModel,
+            api_key: apiKey
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data.reachable) {
+          resultEl.className = 'text-[11px] font-medium rounded-md px-3 py-2 border border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+          resultEl.textContent = '✅ ' + data.message;
+        } else {
+          resultEl.className = 'text-[11px] font-medium rounded-md px-3 py-2 border border-red-500/30 bg-red-500/10 text-red-300 space-y-1.5';
+          const models = Array.isArray(data.available_models) ? data.available_models : [];
+          let html = `<div>❌ ${escapeHTML(data.message)}</div>`;
+          if (models.length > 0) {
+            const chips = models.map(m =>
+              `<button type="button" data-model="${escapeHTML(m)}" onclick="selectSuggestedModel(this.dataset.model)" class="px-2 py-0.5 rounded bg-overlay border border-default hover:border-blue-400 text-slate-200 font-mono text-[10px] transition-colors">${escapeHTML(m)}</button>`
+            ).join(' ');
+            html += `<div class="text-slate-300 pt-1">该接口返回的可用模型（点击填入）：<div class="flex flex-wrap gap-1.5 mt-1">${chips}</div></div>`;
+          }
+          resultEl.innerHTML = html;
+        }
+      } catch (err) {
+        resultEl.className = 'text-[11px] font-medium rounded-md px-3 py-2 border border-red-500/30 bg-red-500/10 text-red-300';
+        resultEl.textContent = '❌ 测试请求异常: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '测试连接';
+      }
+    }
+
     async function saveApiConfig() {
-      const apiBase = document.getElementById('settings-api-base')?.value.trim();
-      const apiModel = document.getElementById('settings-api-model')?.value.trim();
-      const apiKey = document.getElementById('settings-api-key')?.value.trim();
+      const apiBase = document.getElementById('settings-api-base')?.value.trim() || '';
+      const apiModel = document.getElementById('settings-api-model')?.value.trim() || '';
+      const apiKey = document.getElementById('settings-api-key')?.value.trim() || '';
+      const btn = document.getElementById('btn-save-api');
+      if (btn) btn.disabled = true;
 
       try {
         const res = await authFetch(`${API_BASE}/api/settings/save`, {
@@ -7428,11 +8160,20 @@
             }
           })
         });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        showToast("✅ LLM 配置已保存，已写入 .env", "success");
+        if (!res.ok) {
+          let errText = 'HTTP ' + res.status;
+          try {
+            const errJson = await res.json();
+            if (errJson?.error || errJson?.detail) errText = errJson.error || errJson.detail;
+          } catch (_) {}
+          throw new Error(errText);
+        }
+        showToast("✅ LLM 配置已保存并立即生效", "success");
         await fetchNotificationConfig();
       } catch (err) {
         showToast("❌ 保存 API 配置失败: " + err.message, "error");
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -8486,7 +9227,22 @@
       const domainInput = document.getElementById('ai-prompt-domain');
       const domain = (domainInput?.value || '').trim() || '______';
 
-      const chatPrompt = `你是 RSS 信源搜索专家。请为「${domain}」领域搜索当前仍可访问、持续更新的 RSS/Atom 订阅源。
+      const isEn = getLang() === 'en';
+      const chatPrompt = isEn ? `You are an RSS feed discovery specialist. Find active, regularly updated RSS/Atom feeds for the "${domain}" domain.
+
+Requirements:
+1. Freshness: Only include feeds you can verify are online and actively updated. Skip dead or discontinued domains.
+2. Accuracy: Every URL must be a direct RSS/Atom feed URL (not a homepage or article page). Mark "Unverified" if uncertain.
+3. Format: Output strictly as a Markdown table, one feed per row separated by |. Output nothing else.
+
+Feed Name | RSS/Atom URL | Description
+---|---|---
+(Example) TechCrunch | https://techcrunch.com/feed/ | Startup and tech news
+(Example) The Verge | https://www.theverge.com/rss/index.xml | Consumer tech & culture media
+
+4. Quantity: Recommend 5–15 authoritative sources.
+
+Please start searching for RSS feeds in "${domain}".` : `你是 RSS 信源搜索专家。请为「${domain}」领域搜索当前仍可访问、持续更新的 RSS/Atom 订阅源。
 
 要求：
 1. 时效性：只返回你现在能确认仍在线、仍有内容更新的 feed。不要推荐已停止更新或域名失效的源。
@@ -8503,7 +9259,33 @@
 
 请开始搜索「${domain}」领域的 RSS 订阅源。`;
 
-      const agentPrompt = `你是一个浏览器操控 Agent。你的任务是搜索「${domain}」领域的 RSS/Atom 订阅源，并将找到的信源像真人一样逐条添加到当前页面的「信源管理」面板中。
+      const agentPrompt = isEn ? `You are a browser automation agent. Search for active RSS/Atom feeds in "${domain}" and add them one by one into the "Feeds" panel on this page.
+
+## Stage 1: Discover Feeds
+1. Search for "${domain} RSS feed".
+2. Inspect candidate sites' HTML <link> tags for RSS/Atom URLs.
+3. Keep only valid feeds returning HTTP 200 and parseable by feedparser (5–15 authoritative sources).
+
+## Stage 2: Add Feeds via UI
+For each verified feed, perform the following steps naturally (do NOT call APIs directly):
+1. Click the "+ Add Feed" button at the top right.
+2. Fill in:
+   - Feed Name: feed title
+   - Type: RSS or ATOM
+   - URL: verified feed URL
+   - Description: feed description
+3. Click "Confirm" to submit, then wait before the next one.
+
+## Stage 3: Save
+Once all feeds are added, click "Save Feeds" at the bottom.
+
+## Constraints
+- Only add live feeds; never add dead links.
+- Pace interactions naturally (0.5–1s pause between actions).
+- Skip feeds whose name or URL already exists in the list.
+- Operate strictly through the UI.
+
+Start now.` : `你是一个浏览器操控 Agent。你的任务是搜索「${domain}」领域的 RSS/Atom 订阅源，并将找到的信源像真人一样逐条添加到当前页面的「信源管理」面板中。
 
 ## 阶段 1：搜索信源
 1. 搜索「${domain} RSS feed 订阅」相关关键词
@@ -9074,6 +9856,28 @@
     // Global Initialization
     window.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
+      applyDashboardI18n(document.body);
+      _i18nObserver = new MutationObserver((mutations) => {
+        if (_applyingI18n || getLang() !== 'en') return;
+        _applyingI18n = true;
+        try {
+          for (const m of mutations) {
+            if (m.type === 'characterData') {
+              _translateDomNode(m.target);
+            } else {
+              for (const n of m.addedNodes) {
+                if (n.nodeType === 1 || n.nodeType === 3) {
+                  _translateSubtree(n);
+                }
+              }
+            }
+          }
+        } finally {
+          if (_i18nObserver) _i18nObserver.takeRecords();
+          _applyingI18n = false;
+        }
+      });
+      _i18nObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
       updateClock();
       setInterval(updateClock, 1000);
 

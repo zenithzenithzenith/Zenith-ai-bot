@@ -17,11 +17,54 @@ else:
     load_dotenv(override=True, encoding="utf-8")
 
 
+_KNOWN_PROVIDERS = (
+    "openai/", "anthropic/", "azure/", "ollama/", "gemini/",
+    "cohere/", "mistral/", "deepseek/", "groq/", "huggingface/",
+    "vertex_ai/", "bedrock/", "ai21/", "nlp_cloud/", "replicate/",
+    "together_ai/", "sagemaker/", "cloudflare/", "ollama_chat/",
+)
+
+
+def normalize_base_url(base_url: str) -> str:
+    """规范化 OpenAI 兼容 API Base URL：去除空白、末尾斜杠及误粘贴的 /chat/completions"""
+    url = (base_url or "").strip().rstrip("/")
+    if url.endswith("/chat/completions"):
+        url = url[: -len("/chat/completions")].rstrip("/")
+    return url
+
+
+def _ensure_local_no_proxy(base_url: str):
+    """本地 LLM 端点（localhost / 127.0.0.1）自动加入 NO_PROXY，避免被系统代理劫持"""
+    if not base_url:
+        return
+    lower = base_url.lower()
+    if "://127.0.0.1" in lower or "://localhost" in lower or "://[::1]" in lower:
+        for env_key in ("NO_PROXY", "no_proxy"):
+            cur = os.environ.get(env_key, "")
+            parts = [p.strip() for p in cur.split(",") if p.strip()]
+            for host in ("127.0.0.1", "localhost"):
+                if host not in parts:
+                    parts.append(host)
+            os.environ[env_key] = ",".join(parts)
+
+
 def get_llm_config() -> dict:
-    """读取 LLM 相关配置"""
-    api_key = os.getenv("LLM_API_KEY") or os.getenv("XIAOMI_API_KEY", "")
-    base_url = os.getenv("LLM_BASE_URL") or os.getenv("XIAOMI_API_BASE", "")
-    model = os.getenv("LLM_MODEL") or os.getenv("XIAOMI_MODEL", "")
+    """读取 LLM 相关配置（LLM_* 显式配置时不与旧 XIAOMI_* 串台）"""
+    raw_base = os.getenv("LLM_BASE_URL")
+    raw_model = os.getenv("LLM_MODEL")
+    raw_key = os.getenv("LLM_API_KEY")
+
+    base_url = normalize_base_url(raw_base if raw_base is not None else os.getenv("XIAOMI_API_BASE", ""))
+    model = (raw_model if raw_model is not None else os.getenv("XIAOMI_MODEL", "")).strip()
+
+    if raw_key is not None:
+        api_key = raw_key.strip()
+    elif raw_base is not None or raw_model is not None:
+        # 已配置过 LLM_* 但未设置 LLM_API_KEY（如本地无鉴权接口），避免串台使用 XIAOMI_API_KEY
+        api_key = ""
+    else:
+        api_key = os.getenv("XIAOMI_API_KEY", "").strip()
+
     return {
         "api_key": api_key,
         "base_url": base_url,
@@ -37,12 +80,6 @@ def get_llm_model_for_litellm() -> str:
     - 不含前缀（如 deepseek-chat、moonshot-v1-8k）→ 按 OpenAI 兼容格式拼 openai/
     - 空/缺省 → 回退到 mimo-v2.5
     """
-    _KNOWN_PROVIDERS = (
-        "openai/", "anthropic/", "azure/", "ollama/", "gemini/",
-        "cohere/", "mistral/", "deepseek/", "groq/", "huggingface/",
-        "vertex_ai/", "bedrock/", "ai21/", "nlp_cloud/", "replicate/",
-        "together_ai/", "sagemaker/", "cloudflare/", "ollama_chat/",
-    )
     llm = get_llm_config()
     model_name = llm.get("model") or ""
     if not model_name.strip():
@@ -50,6 +87,42 @@ def get_llm_model_for_litellm() -> str:
     if any(model_name.startswith(p) for p in _KNOWN_PROVIDERS):
         return model_name
     return f"openai/{model_name}"
+
+
+def build_litellm_kwargs(override_cfg: dict | None = None) -> dict:
+    """构造传给 litellm.completion / acompletion 的统一参数字典。
+
+    当配置了自定义 base_url（OpenAI 兼容接口）时，强制走 custom_llm_provider="openai"
+    并保留原始模型名，避免含 "/" 的模型名被 litellm 误判为其他协议。
+    """
+    cfg = override_cfg if override_cfg is not None else get_llm_config()
+    model = (cfg.get("model") or "").strip() or "mimo-v2.5"
+    base_url = normalize_base_url(cfg.get("base_url", ""))
+    api_key = (cfg.get("api_key") or "").strip()
+
+    if base_url:
+        _ensure_local_no_proxy(base_url)
+        return {
+            "model": model,
+            "custom_llm_provider": "openai",
+            "api_base": base_url,
+            "api_key": api_key or "sk-no-key",
+        }
+
+    if not api_key:
+        raise ValueError("LLM API Key 未配置，请在控制台「系统设置」->「大模型 API 配置」中填写")
+
+    if any(model.startswith(p) for p in _KNOWN_PROVIDERS):
+        return {
+            "model": model,
+            "api_key": api_key,
+        }
+
+    return {
+        "model": model,
+        "custom_llm_provider": "openai",
+        "api_key": api_key,
+    }
 
 
 def get_filter_config() -> dict:

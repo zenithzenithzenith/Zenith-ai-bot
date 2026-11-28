@@ -593,6 +593,27 @@
     .toast.show { transform: translateX(0); }
     .toast.error { border-left-color: #ef4444; background: rgba(80,15,20,0.92); }
     .toast.success { border-left-color: #10b981; background: rgba(10,65,45,0.92); }
+    .lang-toggle-btn {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      z-index: 1000;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .lang-toggle-btn:hover { background: rgba(37, 99, 255, 0.75); border-color: rgba(255,255,255,0.5); }
 
     @media (max-width: 480px) {
       .card-main { padding: 80px 64px; }
@@ -604,6 +625,7 @@
 </head>
 <body>
 
+  <button id="lang-toggle-btn" class="lang-toggle-btn" type="button" onclick="toggleLanguage()">🌐 EN</button>
   <div class="toast-container" id="toast-container"></div>
 
   <!-- SVG 裁切路径 -->
@@ -1057,10 +1079,153 @@
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('admin') === 'setup') document.getElementById('admin-entry').style.display = 'block';
 
+    const LOGIN_I18N = {
+      'Zenith AI Bot — 登录': 'Zenith AI Bot — Sign In',
+      '登录': 'Sign In',
+      '注册': 'Register',
+      '激活注册': 'Activate & Register',
+      '⚙ 管理端': '⚙ Admin',
+      '管理控制台': 'Admin Console',
+      '验证': 'Verify',
+      '生成数量:': 'Quantity:',
+      '生成激活码': 'Generate Codes',
+      '激活码': 'Activation Code',
+      '状态': 'Status',
+      '注册用户': 'Registered User',
+      '备注': 'Note',
+      '操作': 'Action',
+      '用户名': 'Username',
+      '密码': 'Password',
+      '显示/隐藏密码': 'Show / Hide Password',
+      '请填写完整信息': 'Please fill in all required fields',
+      '登录失败': 'Sign in failed',
+      '网络错误': 'Network error',
+      '注册成功！即将跳转...': 'Registration successful! Redirecting...',
+      '注册失败': 'Registration failed',
+      '密钥错误': 'Invalid Master Key',
+      '生成失败': 'Generation failed',
+      '暂无数据': 'No data',
+      '已使用': 'Used',
+      '未使用': 'Unused',
+      '添加备注...': 'Add note...',
+      '复制': 'Copy',
+      '已复制': 'Copied',
+      '备注已保存': 'Note saved',
+      '保存失败': 'Save failed',
+      '激活码无效或已被使用': 'Invalid or already used activation code',
+      '该昵称已被注册': 'Username is already taken',
+      '激活码、昵称、密码均不能为空': 'Code, username, and password are required',
+      '昵称长度需在 2-20 字符之间': 'Username must be 2–20 characters',
+      '密码长度不能少于 4 位': 'Password must be at least 4 characters',
+      '昵称和密码不能为空': 'Username and password are required',
+      '用户不存在': 'User not found',
+      '密码错误': 'Incorrect password'
+    };
+    const _loginOrigText = new WeakMap();
+    const _loginLastText = new WeakMap();
+    let _applyingLoginI18n = false;
+    let _loginObserver = null;
+
+    function getLang() {
+      return localStorage.getItem('ui_lang') === 'en' ? 'en' : 'zh';
+    }
+    function trLogin(str) {
+      if (str == null || getLang() !== 'en') return str;
+      const s = String(str).trim();
+      if (LOGIN_I18N[s]) return LOGIN_I18N[s];
+      const m = s.match(/^成功生成 (\d+) 个激活码$/);
+      if (m) return `Generated ${m[1]} activation code(s)`;
+      return str;
+    }
+    function _translateLoginNode(node) {
+      if (node.nodeType === 3) {
+        const p = node.parentElement;
+        if (!p || p.tagName === 'SCRIPT' || p.tagName === 'STYLE') return;
+        const cur = node.nodeValue;
+        if (!_loginOrigText.has(node) || (_loginLastText.has(node) && cur !== _loginLastText.get(node))) {
+          _loginOrigText.set(node, cur);
+        }
+        const orig = _loginOrigText.get(node);
+        const key = orig.replace(/\s+/g, ' ').trim();
+        if (!key) return;
+        let next = orig;
+        if (getLang() === 'en') {
+          const translated = trLogin(key);
+          if (translated !== key) {
+            const lead = orig.match(/^\s*/)[0];
+            const trail = orig.match(/\s*$/)[0];
+            next = lead + translated + trail;
+          }
+        }
+        if (node.nodeValue !== next) {
+          _loginLastText.set(node, next);
+          node.nodeValue = next;
+        }
+      } else if (node.nodeType === 1) {
+        for (const attr of ['placeholder', 'title']) {
+          const val = node.getAttribute(attr);
+          if (!val) continue;
+          const dsKey = 'i18nOrig' + attr.charAt(0).toUpperCase() + attr.slice(1);
+          if (!node.dataset[dsKey]) node.dataset[dsKey] = val;
+          const orig = node.dataset[dsKey];
+          const next = getLang() === 'en' ? trLogin(orig) : orig;
+          if (val !== next) node.setAttribute(attr, next);
+        }
+      }
+    }
+    function applyLoginI18n() {
+      _applyingLoginI18n = true;
+      try {
+        const lang = getLang();
+        const htmlLang = lang === 'en' ? 'en' : 'zh-CN';
+        if (document.documentElement.lang !== htmlLang) document.documentElement.lang = htmlLang;
+        const targetTitle = lang === 'en' ? 'Zenith AI Bot — Sign In' : 'Zenith AI Bot — 登录';
+        if (document.title !== targetTitle) document.title = targetTitle;
+        const btn = document.getElementById('lang-toggle-btn');
+        const targetBtnText = lang === 'en' ? '🌐 中文' : '🌐 EN';
+        if (btn && btn.textContent !== targetBtnText) btn.textContent = targetBtnText;
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+        let cur;
+        while ((cur = walker.nextNode())) {
+          if (cur.id === 'lang-toggle-btn' || (cur.parentElement && cur.parentElement.id === 'lang-toggle-btn')) continue;
+          _translateLoginNode(cur);
+        }
+      } finally {
+        if (_loginObserver) _loginObserver.takeRecords();
+        _applyingLoginI18n = false;
+      }
+    }
+    function toggleLanguage() {
+      localStorage.setItem('ui_lang', getLang() === 'en' ? 'zh' : 'en');
+      applyLoginI18n();
+    }
+    _loginObserver = new MutationObserver((mutations) => {
+      if (_applyingLoginI18n || getLang() !== 'en') return;
+      _applyingLoginI18n = true;
+      try {
+        for (const m of mutations) {
+          for (const n of m.addedNodes) {
+            if (n.nodeType === 1) {
+              const w = document.createTreeWalker(n, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+              _translateLoginNode(n);
+              let c; while ((c = w.nextNode())) _translateLoginNode(c);
+            } else if (n.nodeType === 3) {
+              _translateLoginNode(n);
+            }
+          }
+        }
+      } finally {
+        if (_loginObserver) _loginObserver.takeRecords();
+        _applyingLoginI18n = false;
+      }
+    });
+    _loginObserver.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('DOMContentLoaded', applyLoginI18n);
+
     function showToast(msg, type = 'info') {
       const c = document.getElementById('toast-container');
       const t = document.createElement('div');
-      t.className = 'toast ' + type; t.innerText = msg; c.appendChild(t);
+      t.className = 'toast ' + type; t.innerText = trLogin(msg); c.appendChild(t);
       setTimeout(() => t.classList.add('show'), 10);
       setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 3000);
     }
